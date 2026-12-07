@@ -10,11 +10,11 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree;
 
 use Hryvinskyi\MegaMenu\Model\Tree\Change\ChangeOperations;
-use Hryvinskyi\MegaMenu\Model\Tree\Structure\Place;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
 
 /**

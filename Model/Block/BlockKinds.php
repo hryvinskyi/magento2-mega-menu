@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 
 /**
  * The kinds of block a column may hold, by code
@@ -55,5 +56,23 @@ class BlockKinds
     {
         return $this->kinds[$code]
             ?? throw new \InvalidArgumentException(sprintf('No kind of block is registered as "%s".', $code));
+    }
+
+    /**
+     * Get what every kind of block the shop has says about itself
+     *
+     * @return list<KindDescriptionInterface> A kind that describes itself as nothing is left out
+     */
+    public function describeAll(): array
+    {
+        $described = [];
+        foreach ($this->kinds as $kind) {
+            $description = $kind->describe();
+            if ($description !== null) {
+                $described[] = $description;
+            }
+        }
+
+        return $described;
     }
 }

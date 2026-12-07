@@ -10,25 +10,38 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupFields;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
+use Hryvinskyi\MegaMenuApi\Api\Tree\StructuralKindInterface;
 
 /**
  * A category group: among links — at the top level or in a dropdown, where it is replaced by the subcategories of
  * its category when the menu is written — or in a column, where its kind of block writes it
  *
- * It holds no parts; its fields are a category group's wherever it stands.
+ * It holds no parts; its fields are a category group's wherever it stands, and so is the description of them. A new
+ * group names no category until the person chooses one.
  */
 class CategoryGroupPart implements StructuralKindInterface
 {
-    private const CODE = 'cats';
+    /**
+     * The code a category group's `k` field names
+     */
+    public const CODE = 'cats';
+
+    private const PLACES = [Place::TopLevel, Place::Dropdown, Place::Column];
 
     /**
      * @param CategoryGroupFields $fields
+     * @param KindDescriptionFactoryInterface $kinds
      */
-    public function __construct(private readonly CategoryGroupFields $fields)
-    {
+    public function __construct(
+        private readonly CategoryGroupFields $fields,
+        private readonly KindDescriptionFactoryInterface $kinds
+    ) {
     }
 
     /**
@@ -52,7 +65,7 @@ class CategoryGroupPart implements StructuralKindInterface
      */
     public function checkPlace(ValuesInterface $values, Place $place, int $depth, string $path): void
     {
-        if ($place !== Place::TopLevel && $place !== Place::Dropdown && $place !== Place::Column) {
+        if (!in_array($place, self::PLACES, true)) {
             throw new InvalidTreeException(
                 __('A category group stands in the bar, in a dropdown or in a column.'),
                 $path
@@ -82,5 +95,18 @@ class CategoryGroupPart implements StructuralKindInterface
     public function check(PartInterface $part, string $path): void
     {
         $this->fields->check($part->getValues(), $path);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->kind(
+            self::CODE,
+            (string)__('Subcategories of a category'),
+            $this->fields->describe(),
+            self::PLACES
+        );
     }
 }

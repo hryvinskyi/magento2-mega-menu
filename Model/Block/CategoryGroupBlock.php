@@ -19,11 +19,13 @@ use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 
@@ -54,6 +56,7 @@ class CategoryGroupBlock implements BlockKindInterface
      * @param Keys $keys
      * @param BlockFactoryInterface $writtenBlocks
      * @param EntryFactoryInterface $writtenEntries
+     * @param KindDescriptionFactoryInterface $kinds
      */
     public function __construct(
         private readonly CategoryGroupFields $fields,
@@ -65,7 +68,8 @@ class CategoryGroupBlock implements BlockKindInterface
         private readonly Screens $screens,
         private readonly Keys $keys,
         private readonly BlockFactoryInterface $writtenBlocks,
-        private readonly EntryFactoryInterface $writtenEntries
+        private readonly EntryFactoryInterface $writtenEntries,
+        private readonly KindDescriptionFactoryInterface $kinds
     ) {
     }
 
@@ -83,6 +87,14 @@ class CategoryGroupBlock implements BlockKindInterface
     public function check(PartInterface $part, string $path): void
     {
         $this->fields->check($part->getValues(), $path);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->block(self::CODE, (string)__('Subcategories of a category'), $this->fields->describe());
     }
 
     /**

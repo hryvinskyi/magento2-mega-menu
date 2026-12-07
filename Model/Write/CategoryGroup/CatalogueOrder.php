@@ -29,6 +29,14 @@ class CatalogueOrder implements CategoryOrderInterface
     /**
      * @inheritDoc
      */
+    public function getLabel(): string
+    {
+        return (string)__('The order of the catalogue');
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function sort(array $categories, array $titles, WriteContextInterface $context): array
     {
         return $categories;

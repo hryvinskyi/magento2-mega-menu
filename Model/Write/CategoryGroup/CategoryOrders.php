@@ -42,6 +42,16 @@ class CategoryOrders
     }
 
     /**
+     * Get every order, in the order they were registered
+     *
+     * @return list<CategoryOrderInterface>
+     */
+    public function all(): array
+    {
+        return array_values($this->orders);
+    }
+
+    /**
      * Get the order a value of `sort` names
      *
      * @param string $code

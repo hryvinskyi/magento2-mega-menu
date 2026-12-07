@@ -13,10 +13,13 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 
@@ -34,6 +37,7 @@ class CategoryLinkKind implements LinkKindInterface
     public const CODE = 'cat';
 
     private const ID = 'id';
+    private const FIRST_ID = 1;
     private const PATH = 'path';
     private const ADDRESS = 'address';
 
@@ -42,12 +46,16 @@ class CategoryLinkKind implements LinkKindInterface
      * @param ShownCategoriesInterface $categories
      * @param CategoryPathsInterface $paths
      * @param ResolvedLinkFactoryInterface $links
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param FieldDescriptionFactoryInterface $descriptions
      */
     public function __construct(
         private readonly ReferenceFields $fields,
         private readonly ShownCategoriesInterface $categories,
         private readonly CategoryPathsInterface $paths,
-        private readonly ResolvedLinkFactoryInterface $links
+        private readonly ResolvedLinkFactoryInterface $links,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly FieldDescriptionFactoryInterface $descriptions
     ) {
     }
 
@@ -66,7 +74,7 @@ class CategoryLinkKind implements LinkKindInterface
     {
         $this->fields->only($reference, self::CODE, [self::ID], $path);
         $id = $reference->toArray()[self::ID] ?? null;
-        if (!is_int($id) || $id < 1) {
+        if (!is_int($id) || $id < self::FIRST_ID) {
             throw new InvalidTreeException(
                 __('A reference to a category names the category by its ID, a whole number above 0.'),
                 $this->fields->at($path, self::ID)
@@ -90,6 +98,16 @@ class CategoryLinkKind implements LinkKindInterface
             $category->getName(),
             $category->getId()
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?ReferenceDescriptionInterface
+    {
+        return $this->kinds->referenceKind(self::CODE, (string)__('A category'), [
+            $this->descriptions->number(self::ID, (string)__('The category'), self::FIRST_ID, null, true),
+        ]);
     }
 
     /**

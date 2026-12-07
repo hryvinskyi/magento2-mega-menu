@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
@@ -17,6 +18,8 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 
 /**
  * A kind of block that takes the fields and the kinds of children it is given, and refuses anything else
+ *
+ * It describes itself as nothing, so a screen leaves a block of it alone.
  *
  * A field named among its references takes a reference of the kinds listed for it only. It declares the references
  * it still works without as it is told. It writes a block the way the test tells it to; without being told, it is
@@ -70,6 +73,11 @@ class BlockKindFake implements BlockKindInterface
                 );
             }
         }
+    }
+
+    public function describe(): ?KindDescriptionInterface
+    {
+        return null;
     }
 
     public function getOptionalReferences(): array

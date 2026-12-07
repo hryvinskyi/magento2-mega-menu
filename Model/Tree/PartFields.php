@@ -10,9 +10,9 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree;
 
 use Hryvinskyi\MegaMenu\Model\Rule\RuleCheckerInterface;
-use Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\PartKindInterface;
 
 /**
  * Reads the own fields of a part as they are kept: in the order its kind writes them, its display rule in the stored

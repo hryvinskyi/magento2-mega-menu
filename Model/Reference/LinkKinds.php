@@ -24,7 +24,8 @@ class LinkKinds implements
     KnownReferenceKindsInterface,
     ReferenceCheckersInterface,
     ReferenceResolversInterface,
-    PortableReferencesInterface
+    PortableReferencesInterface,
+    DescribedReferencesInterface
 {
     /**
      * @var array<string, LinkKindInterface>
@@ -71,6 +72,22 @@ class LinkKinds implements
     public function portableOf(string $code): PortableReferenceInterface
     {
         return $this->kindOf($code);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describeAll(): array
+    {
+        $described = [];
+        foreach ($this->kinds as $kind) {
+            $description = $kind->describe();
+            if ($description !== null) {
+                $described[] = $description;
+            }
+        }
+
+        return $described;
     }
 
     /**

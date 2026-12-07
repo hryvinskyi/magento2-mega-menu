@@ -27,6 +27,13 @@ interface CategoryOrderInterface
     public function getCode(): string;
 
     /**
+     * Get the order's name as an admin reads it, translated
+     *
+     * @return string
+     */
+    public function getLabel(): string;
+
+    /**
      * The categories in this order; categories this order cannot tell apart keep the catalogue's order
      *
      * @param list<CategoryFactInterface> $categories in the catalogue's order

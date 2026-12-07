@@ -38,6 +38,14 @@ class CountOrder implements CategoryOrderInterface
     /**
      * @inheritDoc
      */
+    public function getLabel(): string
+    {
+        return (string)__('Most products first');
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function sort(array $categories, array $titles, WriteContextInterface $context): array
     {
         $counts = [];

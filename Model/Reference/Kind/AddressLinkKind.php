@@ -12,9 +12,12 @@ namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 
@@ -48,11 +51,15 @@ class AddressLinkKind implements LinkKindInterface
      * @param ReferenceFields $fields
      * @param StoreAddressInterface $stores
      * @param ResolvedLinkFactoryInterface $links
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param FieldDescriptionFactoryInterface $descriptions
      */
     public function __construct(
         private readonly ReferenceFields $fields,
         private readonly StoreAddressInterface $stores,
-        private readonly ResolvedLinkFactoryInterface $links
+        private readonly ResolvedLinkFactoryInterface $links,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly FieldDescriptionFactoryInterface $descriptions
     ) {
     }
 
@@ -95,6 +102,16 @@ class AddressLinkKind implements LinkKindInterface
         $external = $host !== '' && strcasecmp($host, $this->hostOf($base)) !== 0;
 
         return $this->links->resolved(true, $this->links->link($url, $external, ''), '', null);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?ReferenceDescriptionInterface
+    {
+        return $this->kinds->referenceKind(self::CODE, (string)__('An address'), [
+            $this->descriptions->text(self::ADDRESS, (string)__('The address'), self::MAX_LENGTH, true),
+        ]);
     }
 
     /**

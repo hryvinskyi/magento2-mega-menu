@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
 use Hryvinskyi\MegaMenu\Model\Reference\Kind\TabLinkKind;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
@@ -20,11 +21,16 @@ use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\ProductSourceInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 use Magento\Catalog\Model\Product;
@@ -64,6 +70,9 @@ class ProductsBlock implements BlockKindInterface
      * @param Keys $keys
      * @param BlockFactoryInterface $writtenBlocks
      * @param EntryFactoryInterface $writtenEntries
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -76,7 +85,10 @@ class ProductsBlock implements BlockKindInterface
         private readonly Screens $screens,
         private readonly Keys $keys,
         private readonly BlockFactoryInterface $writtenBlocks,
-        private readonly EntryFactoryInterface $writtenEntries
+        private readonly EntryFactoryInterface $writtenEntries,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
     ) {
     }
 
@@ -113,6 +125,59 @@ class ProductsBlock implements BlockKindInterface
         if ($part->getChildren() !== []) {
             throw new InvalidTreeException(__('A products block holds no parts.'), $path . '.kids');
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->block(
+            self::CODE,
+            (string)__('Products'),
+            [
+                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->descriptions->choice(
+                    self::SOURCE,
+                    (string)__('Products shown'),
+                    $this->sourceChoices(),
+                    true
+                ),
+                $this->descriptions->reference(
+                    self::CATEGORY,
+                    (string)__('Category they come from'),
+                    self::CATEGORY_KINDS,
+                    true
+                ),
+                $this->descriptions->number(
+                    self::NUMBER,
+                    (string)__('How many'),
+                    self::MIN_PRODUCTS,
+                    self::MAX_PRODUCTS,
+                    true
+                ),
+                $this->common->rule(),
+                $this->common->hiddenScreens(),
+            ],
+            null,
+            [self::NUMBER => self::MAX_PRODUCTS]
+        );
+    }
+
+    /**
+     * The ways of choosing products the shop has, as the ways themselves name them
+     *
+     * @return list<FieldChoiceInterface>
+     */
+    private function sourceChoices(): array
+    {
+        return array_map(
+            fn (ProductSourceInterface $source): FieldChoiceInterface => $this->descriptions->option(
+                $source->getCode(),
+                $source->getLabel()
+            ),
+            $this->sources->all()
+        );
     }
 
     /**

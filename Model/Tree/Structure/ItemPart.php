@@ -9,31 +9,59 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
+use Hryvinskyi\MegaMenuApi\Api\Tree\StructuralKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Tree\SubmenuStructureInterface;
 
 /**
  * An item: one entry of the bar or of a dropdown, a link and what opens under it
  *
- * What opens under it, and so what it holds and where it may open, is the submenu its `sub` field names.
+ * What opens under it, and so what it holds and where it may open, is the submenu its `sub` field names. A new item
+ * is a title that leads nowhere and opens nothing, which the person then points somewhere; the shapes a submenu may
+ * take, and the fields each of them needs, come from the pool of submenus rather than from this kind.
  */
 class ItemPart implements StructuralKindInterface
 {
-    private const CODE = 'item';
+    /**
+     * The code an item's `k` field names
+     */
+    public const CODE = 'item';
+
     private const SUBMENU = 'sub';
     private const DEFAULT_SUBMENU = 'none';
     private const FIELDS = ['t', 'link', 'sub', 'w', 'badge', 'hl', 'cond', 'hide', 'src'];
+    private const NO_LINK = 'none';
+    private const LINKS = ['cat', 'cms', 'url', self::NO_LINK];
+    private const TAB_SOURCES = ['cat', 'root'];
+    private const FULL_WIDTH = 'full';
+    private const WIDTHS = [self::FULL_WIDTH];
     private const BADGE_LENGTH = 40;
+    private const PLACES = [Place::TopLevel, Place::Dropdown];
 
     /**
      * @param FieldChecker $fields
      * @param SubmenuStructures $submenus
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
-        private readonly SubmenuStructures $submenus
+        private readonly SubmenuStructures $submenus,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
     ) {
     }
 
@@ -58,7 +86,7 @@ class ItemPart implements StructuralKindInterface
      */
     public function checkPlace(ValuesInterface $values, Place $place, int $depth, string $path): void
     {
-        if ($place !== Place::TopLevel && $place !== Place::Dropdown) {
+        if (!in_array($place, self::PLACES, true)) {
             throw new InvalidTreeException(__('An item stands in the bar or in a dropdown.'), $path);
         }
         $this->fields->oneOf($values, self::SUBMENU, $this->submenus->codes(), $path);
@@ -99,13 +127,65 @@ class ItemPart implements StructuralKindInterface
             $this->fields->required($values, $required, $path);
         }
         $this->fields->titles($values, 't', $path);
-        $this->fields->reference($values, 'link', ['cat', 'cms', 'url', 'none'], $path);
-        $this->fields->oneOf($values, 'w', ['full'], $path);
+        $this->fields->reference($values, 'link', self::LINKS, $path);
+        $this->fields->oneOf($values, 'w', self::WIDTHS, $path);
         $this->fields->text($values, 'badge', self::BADGE_LENGTH, $path);
         $this->fields->flag($values, 'hl', $path);
         $this->fields->rule($values, 'cond', $path);
         $this->fields->screens($values, 'hide', $path);
-        $this->fields->reference($values, 'src', ['cat', 'root'], $path);
+        $this->fields->reference($values, 'src', self::TAB_SOURCES, $path);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->kind(
+            self::CODE,
+            (string)__('Item'),
+            [
+                $this->descriptions->titles('t', (string)__('Title')),
+                $this->descriptions->reference('link', (string)__('Leads to'), self::LINKS, true),
+                $this->descriptions->choice(self::SUBMENU, (string)__('Opens'), $this->submenuChoices()),
+                $this->descriptions->choice('w', (string)__('Width of what opens'), [
+                    $this->descriptions->option(self::FULL_WIDTH, (string)__('The whole page')),
+                ]),
+                $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
+                $this->descriptions->flag('hl', (string)__('Stands out')),
+                $this->common->rule(),
+                $this->common->hiddenScreens(),
+                $this->descriptions->reference(
+                    'src',
+                    (string)__('Categories the tabs come from'),
+                    self::TAB_SOURCES
+                ),
+            ],
+            self::PLACES,
+            null,
+            [
+                'link' => [LinkKindInterface::KIND_FIELD => self::NO_LINK],
+                self::SUBMENU => self::DEFAULT_SUBMENU,
+            ],
+            [],
+            self::SUBMENU
+        );
+    }
+
+    /**
+     * The shapes of submenu an item may open, as the shapes themselves describe them
+     *
+     * @return list<FieldChoiceInterface>
+     */
+    private function submenuChoices(): array
+    {
+        return array_map(
+            fn (SubmenuDescriptionInterface $submenu): FieldChoiceInterface => $this->descriptions->option(
+                $submenu->getCode(),
+                $submenu->getLabel()
+            ),
+            $this->submenus->describeAll()
+        );
     }
 
     /**

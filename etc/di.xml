@@ -54,6 +54,8 @@
                 type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Reference\PortableReferencesInterface"
                 type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\DescribedReferencesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface"
                 type="Hryvinskyi\MegaMenu\Model\Reference\Factory\ResolvedLinkFactoryAdapter"/>
 
@@ -86,6 +88,15 @@
     <preference for="Hryvinskyi\MegaMenu\Model\Picture\PictureWriterInterface"
                 type="Hryvinskyi\MegaMenu\Model\Picture\Adapter\MediaPictureWriter"/>
 
+    <!-- What every kind of part, submenu and reference says about itself, so a screen that edits a menu carries
+         no list of kinds. -->
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Editing\KindDescriptions"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Editing\Factory\FieldDescriptionFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Editing\Factory\KindDescriptionFactoryAdapter"/>
+
     <!-- Kinds of part that give a menu its shape. A kind that stands among the items is added here. -->
     <type name="Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds">
         <arguments>
@@ -103,12 +114,14 @@
                  type="Hryvinskyi\MegaMenu\Model\Tree\Structure\PanelSubmenu">
         <arguments>
             <argument name="code" xsi:type="string">mega</argument>
+            <argument name="label" xsi:type="string" translate="true">A panel of columns</argument>
         </arguments>
     </virtualType>
     <virtualType name="Hryvinskyi\MegaMenu\Model\Tree\Structure\TabsSubmenu"
                  type="Hryvinskyi\MegaMenu\Model\Tree\Structure\PanelSubmenu">
         <arguments>
             <argument name="code" xsi:type="string">tabs</argument>
+            <argument name="label" xsi:type="string" translate="true">A tab per subcategory</argument>
             <argument name="requiredFields" xsi:type="array">
                 <item name="src" xsi:type="string">src</item>
             </argument>

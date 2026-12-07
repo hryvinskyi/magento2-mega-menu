@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Reference;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 
 /**
@@ -22,7 +23,7 @@ class ReferenceFields
     /**
      * The field that names the kind of a reference
      */
-    public const KIND = 'k';
+    public const KIND = LinkKindInterface::KIND_FIELD;
 
     /**
      * Refuse a field the kind does not take

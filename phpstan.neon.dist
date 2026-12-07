@@ -10,6 +10,11 @@ parameters:
         - ../../../../dev/tests/integration/framework/autoload.php
     scanFiles:
         - Test/phpstan/generated/ValuesFactory.stub
+        - Test/phpstan/generated/FieldChoiceFactory.stub
+        - Test/phpstan/generated/FieldDescriptionFactory.stub
+        - Test/phpstan/generated/KindDescriptionFactory.stub
+        - Test/phpstan/generated/SubmenuDescriptionFactory.stub
+        - Test/phpstan/generated/ReferenceDescriptionFactory.stub
         - Test/phpstan/generated/PartFactory.stub
         - Test/phpstan/generated/TreeFactory.stub
         - Test/phpstan/generated/ChangeFactory.stub

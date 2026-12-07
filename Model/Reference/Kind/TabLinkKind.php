@@ -11,9 +11,11 @@ namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 
 /**
@@ -29,10 +31,12 @@ class TabLinkKind implements LinkKindInterface
     /**
      * @param ReferenceFields $fields
      * @param ResolvedLinkFactoryInterface $links
+     * @param KindDescriptionFactoryInterface $kinds
      */
     public function __construct(
         private readonly ReferenceFields $fields,
-        private readonly ResolvedLinkFactoryInterface $links
+        private readonly ResolvedLinkFactoryInterface $links,
+        private readonly KindDescriptionFactoryInterface $kinds
     ) {
     }
 
@@ -60,6 +64,14 @@ class TabLinkKind implements LinkKindInterface
         $category = $context->getTabCategoryId();
 
         return $this->links->resolved($category !== null, null, '', $category);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?ReferenceDescriptionInterface
+    {
+        return $this->kinds->referenceKind(self::CODE, (string)__('The category of the tab it stands in'));
     }
 
     /**

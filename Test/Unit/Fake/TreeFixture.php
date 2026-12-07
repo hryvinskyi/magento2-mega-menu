@@ -28,6 +28,7 @@ use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\ChangeOperations;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\MoveOperation;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\SetOperation;
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Tree\PartFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\BlockParts;
@@ -82,6 +83,29 @@ class TreeFixture
         $fields = self::fieldChecker();
         $partFields = new PartFields($reader, self::ruleChecker());
         $kinds = self::kinds($fields, $blocks);
+
+        return new TreeParser(
+            $kinds,
+            $partFields,
+            $reader,
+            self::operations($kinds, $fields, $partFields),
+            $factory,
+            $factory
+        );
+    }
+
+    /**
+     * The tree parser over a pool of kinds a test built
+     *
+     * @param PartKinds $kinds
+     * @return TreeParser
+     */
+    public static function parserOver(PartKinds $kinds): TreeParser
+    {
+        $factory = new TreeFactoryFake();
+        $reader = new ValuesReader($factory);
+        $fields = self::fieldChecker();
+        $partFields = new PartFields($reader, self::ruleChecker());
 
         return new TreeParser(
             $kinds,
@@ -231,34 +255,73 @@ class TreeFixture
     }
 
     /**
+     * The shapes of submenu an item may open, as the container registers them
+     *
+     * @return SubmenuStructures
+     */
+    public static function submenuStructures(): SubmenuStructures
+    {
+        $descriptions = new DescriptionFactoryFake();
+
+        return new SubmenuStructures([
+            new NoSubmenu($descriptions),
+            new DropdownSubmenu($descriptions),
+            new PanelSubmenu($descriptions, 'mega', 'A panel of columns'),
+            new PanelSubmenu($descriptions, 'tabs', 'A tab per subcategory', ['src']),
+        ]);
+    }
+
+    /**
+     * The fields of a category group, over a shop with no categories of its own
+     *
+     * @return CategoryGroupFields
+     */
+    public static function categoryGroupFields(): CategoryGroupFields
+    {
+        $descriptions = new DescriptionFactoryFake();
+
+        return new CategoryGroupFields(
+            self::fieldChecker(),
+            self::orders(
+                new WriteSession(new CategoryReaderFake(), new CategoryAvailabilityFake()),
+                new StockDisplayFake()
+            ),
+            $descriptions,
+            new CommonFields($descriptions)
+        );
+    }
+
+    /**
+     * The four kinds that give a menu its shape, over a pool of kinds of block
+     *
+     * @param BlockKinds $blocks
+     * @return PartKinds
+     */
+    public static function partKindsOver(BlockKinds $blocks): PartKinds
+    {
+        $fields = self::fieldChecker();
+        $descriptions = new DescriptionFactoryFake();
+        $common = new CommonFields($descriptions);
+
+        return new PartKinds(
+            new BlockParts($blocks),
+            [
+                new ItemPart($fields, self::submenuStructures(), $descriptions, $descriptions, $common),
+                new ColumnPart($fields, $descriptions, $descriptions, $common),
+                new LinkPart($fields, $descriptions, $descriptions),
+                new CategoryGroupPart(self::categoryGroupFields(), $descriptions),
+            ]
+        );
+    }
+
+    /**
      * @param FieldChecker $fields
      * @param list<BlockKindInterface> $blocks
      * @return PartKinds
      */
     private static function kinds(FieldChecker $fields, array $blocks = []): PartKinds
     {
-        $submenus = new SubmenuStructures([
-            new NoSubmenu(),
-            new DropdownSubmenu(),
-            new PanelSubmenu('mega'),
-            new PanelSubmenu('tabs', ['src']),
-        ]);
-
-        return new PartKinds(
-            new BlockParts(self::blockKinds($blocks)),
-            [
-                new ItemPart($fields, $submenus),
-                new ColumnPart($fields),
-                new LinkPart($fields),
-                new CategoryGroupPart(new CategoryGroupFields(
-                    $fields,
-                    self::orders(
-                        new WriteSession(new CategoryReaderFake(), new CategoryAvailabilityFake()),
-                        new StockDisplayFake()
-                    )
-                )),
-            ]
-        );
+        return self::partKindsOver(self::blockKinds($blocks));
     }
 
     private static function operations(PartKinds $kinds, FieldChecker $fields, PartFields $partFields): ChangeOperations

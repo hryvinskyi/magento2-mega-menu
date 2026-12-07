@@ -12,10 +12,13 @@ namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 
@@ -37,11 +40,15 @@ class PageLinkKind implements LinkKindInterface
      * @param ReferenceFields $fields
      * @param PageReaderInterface $pages
      * @param ResolvedLinkFactoryInterface $links
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param FieldDescriptionFactoryInterface $descriptions
      */
     public function __construct(
         private readonly ReferenceFields $fields,
         private readonly PageReaderInterface $pages,
-        private readonly ResolvedLinkFactoryInterface $links
+        private readonly ResolvedLinkFactoryInterface $links,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly FieldDescriptionFactoryInterface $descriptions
     ) {
     }
 
@@ -84,6 +91,16 @@ class PageLinkKind implements LinkKindInterface
             $page->getTitle(),
             null
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?ReferenceDescriptionInterface
+    {
+        return $this->kinds->referenceKind(self::CODE, (string)__('A page of the shop'), [
+            $this->descriptions->text(self::ID, (string)__('Identifier of the page'), null, true),
+        ]);
     }
 
     /**

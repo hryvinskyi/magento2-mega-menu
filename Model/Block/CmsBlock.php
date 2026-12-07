@@ -10,14 +10,18 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\CmsBlockReaderInterface;
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Magento\Cms\Model\Block;
@@ -45,6 +49,9 @@ class CmsBlock implements BlockKindInterface
      * @param Screens $screens
      * @param Keys $keys
      * @param BlockFactoryInterface $written
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -52,7 +59,10 @@ class CmsBlock implements BlockKindInterface
         private readonly ShownTitle $titles,
         private readonly Screens $screens,
         private readonly Keys $keys,
-        private readonly BlockFactoryInterface $written
+        private readonly BlockFactoryInterface $written,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
     ) {
     }
 
@@ -85,6 +95,28 @@ class CmsBlock implements BlockKindInterface
         if ($part->getChildren() !== []) {
             throw new InvalidTreeException(__('A CMS block holds no parts.'), $path . '.kids');
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->block(
+            self::CODE,
+            (string)__('A CMS block'),
+            [
+                $this->descriptions->text(
+                    self::IDENTIFIER,
+                    (string)__('Identifier of the block'),
+                    self::IDENTIFIER_LENGTH,
+                    true
+                ),
+                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->common->rule(),
+                $this->common->hiddenScreens(),
+            ]
+        );
     }
 
     /**

@@ -9,26 +9,45 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
+use Hryvinskyi\MegaMenuApi\Api\Tree\StructuralKindInterface;
 
 /**
  * A column of a panel, so many twelfths wide, holding blocks
+ *
+ * A new column is the whole width of the panel, which the person narrows to put another beside it.
  */
 class ColumnPart implements StructuralKindInterface
 {
-    private const CODE = 'col';
+    /**
+     * The code a column's `k` field names
+     */
+    public const CODE = 'col';
+
     private const FIELDS = ['w', 'bw', 'hide'];
     private const MIN_WIDTH = 1;
     private const MAX_WIDTH = 12;
 
     /**
      * @param FieldChecker $fields
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
-    public function __construct(private readonly FieldChecker $fields)
-    {
+    public function __construct(
+        private readonly FieldChecker $fields,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
+    ) {
     }
 
     /**
@@ -84,5 +103,30 @@ class ColumnPart implements StructuralKindInterface
         $this->fields->number($values, 'w', self::MIN_WIDTH, self::MAX_WIDTH, $path);
         $this->fields->widths($values, 'bw', $path);
         $this->fields->screens($values, 'hide', $path);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->kind(
+            self::CODE,
+            (string)__('Column'),
+            [
+                $this->descriptions->number(
+                    'w',
+                    (string)__('Width in twelfths'),
+                    self::MIN_WIDTH,
+                    self::MAX_WIDTH,
+                    true
+                ),
+                $this->descriptions->widths('bw', (string)__('Width per screen')),
+                $this->common->hiddenScreens(),
+            ],
+            [Place::Panel],
+            Place::Column,
+            ['w' => self::MAX_WIDTH]
+        );
     }
 }

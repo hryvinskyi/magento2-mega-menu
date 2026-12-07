@@ -9,6 +9,11 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
+use Hryvinskyi\MegaMenuApi\Api\Tree\SubmenuStructureInterface;
+
 /**
  * A dropdown: a list of items and of whatever else may stand among items, opened from the bar or from a dropdown
  *
@@ -18,6 +23,13 @@ class DropdownSubmenu implements SubmenuStructureInterface
 {
     private const CODE = 'drop';
     private const MAX_DEPTH = 3;
+
+    /**
+     * @param KindDescriptionFactoryInterface $kinds
+     */
+    public function __construct(private readonly KindDescriptionFactoryInterface $kinds)
+    {
+    }
 
     /**
      * @inheritDoc
@@ -49,5 +61,20 @@ class DropdownSubmenu implements SubmenuStructureInterface
     public function getRequiredFields(): array
     {
         return [];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?SubmenuDescriptionInterface
+    {
+        return $this->kinds->submenu(
+            self::CODE,
+            (string)__('A dropdown'),
+            Place::cases(),
+            self::MAX_DEPTH,
+            [],
+            Place::Dropdown
+        );
     }
 }

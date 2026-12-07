@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Picture\PictureWriterInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceResolversInterface;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
@@ -16,13 +17,17 @@ use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Config\LeftOutLinksInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
-use Hryvinskyi\MegaMenuApi\Api\Config\LeftOutLinksInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 
 /**
@@ -47,6 +52,7 @@ class BannerBlock implements BlockKindInterface
     private const LINKS = ['cat', 'cms', 'url', 'none'];
     private const TONES = ['dark', 'light'];
     private const DEFAULT_TONE = 'dark';
+    private const MIN_SIDE = 1;
     private const MAX_SIDE = 2000;
     private const PATH_LENGTH = 255;
 
@@ -64,6 +70,9 @@ class BannerBlock implements BlockKindInterface
      * @param Screens $screens
      * @param Keys $keys
      * @param BlockFactoryInterface $written
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -73,7 +82,10 @@ class BannerBlock implements BlockKindInterface
         private readonly ShownTitle $titles,
         private readonly Screens $screens,
         private readonly Keys $keys,
-        private readonly BlockFactoryInterface $written
+        private readonly BlockFactoryInterface $written,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
     ) {
     }
 
@@ -104,6 +116,69 @@ class BannerBlock implements BlockKindInterface
         if ($part->getChildren() !== []) {
             throw new InvalidTreeException(__('A banner holds no parts.'), $path . '.kids');
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->block(
+            self::CODE,
+            (string)__('A banner'),
+            [
+                $this->descriptions->record(
+                    self::PICTURE,
+                    (string)__('Picture'),
+                    [
+                        $this->descriptions->text(
+                            'file',
+                            (string)__('File below the menu folder of the media folder'),
+                            self::PATH_LENGTH,
+                            true
+                        ),
+                        $this->descriptions->number(
+                            'w',
+                            (string)__('Width it is shown at'),
+                            self::MIN_SIDE,
+                            self::MAX_SIDE,
+                            true
+                        ),
+                        $this->descriptions->number(
+                            'h',
+                            (string)__('Height it is shown at'),
+                            self::MIN_SIDE,
+                            self::MAX_SIDE,
+                            true
+                        ),
+                    ],
+                    true
+                ),
+                $this->descriptions->titles('alt', (string)__('What the picture shows')),
+                $this->descriptions->titles('kicker', (string)__('Kicker')),
+                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->descriptions->titles('cta', (string)__('Call to action')),
+                $this->descriptions->reference(self::LINK, (string)__('Leads to'), self::LINKS),
+                $this->descriptions->choice('tone', (string)__('Tone'), array_map(
+                    fn (string $tone): FieldChoiceInterface => $this->descriptions->option($tone, $this->tone($tone)),
+                    self::TONES
+                )),
+                $this->common->rule(),
+                $this->common->hiddenScreens(),
+            ]
+        );
+    }
+
+    /**
+     * The wording a tone is read under
+     *
+     * @param string $tone
+     * @return string
+     */
+    private function tone(string $tone): string
+    {
+        return $tone === self::DEFAULT_TONE ? (string)__('Light text on a dark picture')
+            : (string)__('Dark text on a light picture');
     }
 
     /**
@@ -178,8 +253,8 @@ class BannerBlock implements BlockKindInterface
                 $at . '.file'
             );
         }
-        $this->fields->number($picture, 'w', 1, self::MAX_SIDE, $at);
-        $this->fields->number($picture, 'h', 1, self::MAX_SIDE, $at);
+        $this->fields->number($picture, 'w', self::MIN_SIDE, self::MAX_SIDE, $at);
+        $this->fields->number($picture, 'h', self::MIN_SIDE, self::MAX_SIDE, $at);
     }
 
     /**

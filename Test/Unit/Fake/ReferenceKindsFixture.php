@@ -53,14 +53,15 @@ class ReferenceKindsFixture
         $pages ??= new PageReaderFake([new PageFact('contact', 'Contact us', self::BASE . 'contact')], ['imprint']);
         $fields = new ReferenceFields();
         $links = new ResolvedLinkFactoryFake();
+        $descriptions = new DescriptionFactoryFake();
 
         return new LinkKinds([
-            new CategoryLinkKind($fields, $categories, $categories, $links),
-            new PageLinkKind($fields, $pages, $links),
-            new AddressLinkKind($fields, new StoreAddressFake(self::BASE), $links),
-            new NoLinkKind($fields, $links),
-            new RootLinkKind($fields, $categories, $links),
-            new TabLinkKind($fields, $links),
+            new CategoryLinkKind($fields, $categories, $categories, $links, $descriptions, $descriptions),
+            new PageLinkKind($fields, $pages, $links, $descriptions, $descriptions),
+            new AddressLinkKind($fields, new StoreAddressFake(self::BASE), $links, $descriptions, $descriptions),
+            new NoLinkKind($fields, $links, $descriptions),
+            new RootLinkKind($fields, $categories, $links, $descriptions),
+            new TabLinkKind($fields, $links, $descriptions),
         ]);
     }
 

@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Tree\SubmenuStructureInterface;
+
 /**
  * The kinds of submenu an item may open, by the value of its `sub` field
  */
@@ -50,5 +53,23 @@ class SubmenuStructures
     {
         return $this->structures[$code]
             ?? throw new \InvalidArgumentException(sprintf('No submenu is registered as "%s".', $code));
+    }
+
+    /**
+     * Get what every shape of submenu the shop has says about itself
+     *
+     * @return list<SubmenuDescriptionInterface> A shape that describes itself as nothing is left out
+     */
+    public function describeAll(): array
+    {
+        $described = [];
+        foreach ($this->structures as $structure) {
+            $description = $structure->describe();
+            if ($description !== null) {
+                $described[] = $description;
+            }
+        }
+
+        return $described;
     }
 }

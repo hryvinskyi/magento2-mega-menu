@@ -44,6 +44,14 @@ class NameOrder implements CategoryOrderInterface
     /**
      * @inheritDoc
      */
+    public function getLabel(): string
+    {
+        return (string)__('By name');
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function sort(array $categories, array $titles, WriteContextInterface $context): array
     {
         $locale = $this->storeViews->localeOf($context->getStoreId());

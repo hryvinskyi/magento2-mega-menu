@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenu\Model\Block;
 use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValueFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValuesReaderInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface;
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\ReferencedCategory;
@@ -19,11 +20,14 @@ use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
@@ -51,6 +55,7 @@ class FilterBlock implements BlockKindInterface
     private const SHOW = 'show';
     private const LINKS = 'links';
     private const SWATCHES = 'swatches';
+    private const ATTRIBUTE_LENGTH = 60;
 
     /**
      * An attribute code as the platform accepts one: a lower-case letter, then lower-case letters, digits or `_`,
@@ -70,6 +75,9 @@ class FilterBlock implements BlockKindInterface
      * @param BlockFactoryInterface $writtenBlocks
      * @param EntryFactoryInterface $writtenEntries
      * @param LinkFactoryInterface $writtenLinks
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -82,7 +90,10 @@ class FilterBlock implements BlockKindInterface
         private readonly Keys $keys,
         private readonly BlockFactoryInterface $writtenBlocks,
         private readonly EntryFactoryInterface $writtenEntries,
-        private readonly LinkFactoryInterface $writtenLinks
+        private readonly LinkFactoryInterface $writtenLinks,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly CommonFields $common
     ) {
     }
 
@@ -103,7 +114,7 @@ class FilterBlock implements BlockKindInterface
         $this->fields->onlyFields($values, self::FIELDS, $path);
         $this->fields->required($values, self::ATTRIBUTE, $path);
         $this->fields->required($values, self::CATEGORY, $path);
-        $this->fields->text($values, self::ATTRIBUTE, 60, $path);
+        $this->fields->text($values, self::ATTRIBUTE, self::ATTRIBUTE_LENGTH, $path);
         if (!preg_match(self::ATTRIBUTE_PATTERN, $values->text(self::ATTRIBUTE))) {
             throw new InvalidTreeException(
                 __('An attribute code is a lower-case letter, then lower-case letters, digits or "_".'),
@@ -119,6 +130,39 @@ class FilterBlock implements BlockKindInterface
         if ($part->getChildren() !== []) {
             throw new InvalidTreeException(__('Filter links hold no parts.'), $path . '.kids');
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->block(
+            self::CODE,
+            (string)__('Filter links'),
+            [
+                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->descriptions->text(
+                    self::ATTRIBUTE,
+                    (string)__('Code of the attribute'),
+                    self::ATTRIBUTE_LENGTH,
+                    true
+                ),
+                $this->descriptions->reference(
+                    self::CATEGORY,
+                    (string)__('Category the links lead into'),
+                    self::CATEGORY_KINDS,
+                    true
+                ),
+                $this->descriptions->choice(self::SHOW, (string)__('Shown as'), [
+                    $this->descriptions->option(self::LINKS, (string)__('Links')),
+                    $this->descriptions->option(self::SWATCHES, (string)__('Swatches')),
+                ]),
+                $this->descriptions->flag('count', (string)__('Show the number of products')),
+                $this->common->rule(),
+                $this->common->hiddenScreens(),
+            ]
+        );
     }
 
     /**

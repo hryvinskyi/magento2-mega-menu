@@ -18,6 +18,7 @@ use Hryvinskyi\MegaMenu\Model\Block\LinksBlock;
 use Hryvinskyi\MegaMenu\Model\Block\ProductsBlock;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFact;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageFact;
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
@@ -250,6 +251,18 @@ class WriteFixture
         return $this->barWriter ?? throw new \LogicException('The shop built no bar writer.');
     }
 
+    /**
+     * The kinds of block this shop has: the module's own six, and those a test added
+     *
+     * @return BlockKinds
+     */
+    public function blockKinds(): BlockKinds
+    {
+        $this->builder();
+
+        return new BlockKinds([...$this->ownBlocks, ...$this->blocks]);
+    }
+
     public function builder(): MenuBuilder
     {
         $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
@@ -279,9 +292,11 @@ class WriteFixture
         );
         $linkedEntries = new LinkedEntryWriter($links, $this->config, $empty, $titles, $screens, $keys, $written);
         $fields = TreeFixture::fieldChecker();
+        $descriptions = new DescriptionFactoryFake();
+        $common = new CommonFields($descriptions);
         $this->ownBlocks = [
             new CategoryGroupBlock(
-                new CategoryGroupFields($fields, TreeFixture::orders($session, $this->stock)),
+                TreeFixture::categoryGroupFields(),
                 $groups,
                 $session,
                 $listed,
@@ -290,11 +305,44 @@ class WriteFixture
                 $screens,
                 $keys,
                 $written,
-                $written
+                $written,
+                $descriptions
             ),
-            new LinksBlock($fields, $linkedEntries, $titles, $screens, $keys, $written),
-            new BannerBlock($fields, $links, $this->config, $this->pictures, $titles, $screens, $keys, $written),
-            new CmsBlock($fields, $this->cmsBlocks, $titles, $screens, $keys, $written),
+            new LinksBlock(
+                $fields,
+                $linkedEntries,
+                $titles,
+                $screens,
+                $keys,
+                $written,
+                $descriptions,
+                $descriptions,
+                $common
+            ),
+            new BannerBlock(
+                $fields,
+                $links,
+                $this->config,
+                $this->pictures,
+                $titles,
+                $screens,
+                $keys,
+                $written,
+                $descriptions,
+                $descriptions,
+                $common
+            ),
+            new CmsBlock(
+                $fields,
+                $this->cmsBlocks,
+                $titles,
+                $screens,
+                $keys,
+                $written,
+                $descriptions,
+                $descriptions,
+                $common
+            ),
             new FilterBlock(
                 $fields,
                 new ReferencedCategory($links),
@@ -306,7 +354,10 @@ class WriteFixture
                 $keys,
                 $written,
                 $written,
-                $written
+                $written,
+                $descriptions,
+                $descriptions,
+                $common
             ),
             new ProductsBlock(
                 $fields,
@@ -319,7 +370,10 @@ class WriteFixture
                 $screens,
                 $keys,
                 $written,
-                $written
+                $written,
+                $descriptions,
+                $descriptions,
+                $common
             ),
         ];
         $columns = new ColumnWriter(

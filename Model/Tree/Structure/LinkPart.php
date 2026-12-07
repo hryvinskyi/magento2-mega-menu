@@ -10,24 +10,41 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
+use Hryvinskyi\MegaMenuApi\Api\Tree\StructuralKindInterface;
 
 /**
  * A link chosen by hand, inside a block; the kind of block decides whether it takes links
+ *
+ * A new link has no target until the person chooses one, and the menu refuses to be saved until they have.
  */
 class LinkPart implements StructuralKindInterface
 {
-    private const CODE = 'link';
+    /**
+     * The code a link's `k` field names
+     */
+    public const CODE = 'link';
+
     private const FIELDS = ['t', 'link', 'badge'];
+    private const LINKS = ['cat', 'cms', 'url'];
     private const BADGE_LENGTH = 40;
 
     /**
      * @param FieldChecker $fields
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param KindDescriptionFactoryInterface $kinds
      */
-    public function __construct(private readonly FieldChecker $fields)
-    {
+    public function __construct(
+        private readonly FieldChecker $fields,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly KindDescriptionFactoryInterface $kinds
+    ) {
     }
 
     /**
@@ -81,7 +98,24 @@ class LinkPart implements StructuralKindInterface
         $this->fields->onlyFields($values, self::FIELDS, $path);
         $this->fields->required($values, 'link', $path);
         $this->fields->titles($values, 't', $path);
-        $this->fields->reference($values, 'link', ['cat', 'cms', 'url'], $path);
+        $this->fields->reference($values, 'link', self::LINKS, $path);
         $this->fields->text($values, 'badge', self::BADGE_LENGTH, $path);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function describe(): ?KindDescriptionInterface
+    {
+        return $this->kinds->kind(
+            self::CODE,
+            (string)__('Link'),
+            [
+                $this->descriptions->titles('t', (string)__('Title')),
+                $this->descriptions->reference('link', (string)__('Leads to'), self::LINKS, true),
+                $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
+            ],
+            [Place::Block]
+        );
     }
 }

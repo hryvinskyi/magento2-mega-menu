@@ -9,9 +9,14 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Write;
 
+use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrderInterface;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrders;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 
 /**
@@ -34,21 +39,89 @@ class CategoryGroupFields
     ];
 
     private const OVERRIDES = 'ov';
-    private const OVERRIDE_FIELDS = ['cat', 't', 'hide', 'badge'];
+    private const OVERRIDE_CATEGORY = 'cat';
+    private const OVERRIDE_FIELDS = [self::OVERRIDE_CATEGORY, 't', 'hide', 'badge'];
     private const ROOTS = ['cat', 'root', 'tab'];
-    private const SHOW = ['links', 'tiles'];
+    private const CATEGORY = 'cat';
+    private const MIN_DEPTH = 1;
+    private const SHOW_LINKS = 'links';
+    private const SHOW_TILES = 'tiles';
+    private const SHOW = [self::SHOW_LINKS, self::SHOW_TILES];
     private const MAX_DEPTH = 2;
+    private const NO_LIMIT = 0;
     private const MAX_LIMIT = 50;
     private const BADGE_LENGTH = 40;
 
     /**
      * @param FieldChecker $fields
      * @param CategoryOrders $orders
+     * @param FieldDescriptionFactoryInterface $descriptions
+     * @param CommonFields $common
      */
     public function __construct(
         private readonly FieldChecker $fields,
-        private readonly CategoryOrders $orders
+        private readonly CategoryOrders $orders,
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly CommonFields $common
     ) {
+    }
+
+    /**
+     * Describe the fields of a category group to a screen that edits one
+     *
+     * @return list<FieldDescriptionInterface> In the order a group is written in
+     */
+    public function describe(): array
+    {
+        return [
+            $this->descriptions->titles('t', (string)__('Heading')),
+            $this->descriptions->reference('root', (string)__('Category'), self::ROOTS, true),
+            $this->descriptions->flag('rest', (string)__('Leave out the categories the bar links to')),
+            $this->descriptions->number('depth', (string)__('Levels'), self::MIN_DEPTH, self::MAX_DEPTH),
+            $this->descriptions->choice('sort', (string)__('Order'), $this->orderChoices()),
+            $this->descriptions->flag('hideEmpty', (string)__('Leave out categories with nothing to buy')),
+            $this->descriptions->flag('viewAll', (string)__('Show a link to the category itself')),
+            $this->descriptions->choice('show', (string)__('Shown as'), [
+                $this->descriptions->option(self::SHOW_LINKS, (string)__('Links')),
+                $this->descriptions->option(self::SHOW_TILES, (string)__('Tiles with pictures')),
+            ]),
+            $this->descriptions->flag('count', (string)__('Show the number of products')),
+            $this->descriptions->number('max', (string)__('At most this many'), self::NO_LIMIT, self::MAX_LIMIT),
+            $this->descriptions->records(
+                self::OVERRIDES,
+                (string)__('Categories given a title of their own'),
+                [
+                    $this->descriptions->reference(
+                        self::OVERRIDE_CATEGORY,
+                        (string)__('Category'),
+                        [self::CATEGORY],
+                        true
+                    ),
+                    $this->descriptions->titles('t', (string)__('Title')),
+                    $this->descriptions->flag('hide', (string)__('Left out')),
+                    $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
+                ],
+                self::OVERRIDE_CATEGORY
+            ),
+            $this->common->rule(),
+            $this->common->hiddenScreens(),
+        ];
+    }
+
+    /**
+     * The orders a group may put its categories in, as the orders themselves name them
+     *
+     * @return list<FieldChoiceInterface>
+     */
+    private function orderChoices(): array
+    {
+        return array_map(
+            fn (CategoryOrderInterface $order): FieldChoiceInterface => $this->descriptions->option(
+                $order->getCode(),
+                $order->getLabel()
+            ),
+            $this->orders->all()
+        );
     }
 
     /**
@@ -68,10 +141,10 @@ class CategoryGroupFields
         foreach (['rest', 'hideEmpty', 'viewAll', 'count'] as $flag) {
             $this->fields->flag($values, $flag, $path);
         }
-        $this->fields->number($values, 'depth', 1, self::MAX_DEPTH, $path);
+        $this->fields->number($values, 'depth', self::MIN_DEPTH, self::MAX_DEPTH, $path);
         $this->fields->oneOf($values, 'sort', $this->orders->codes(), $path);
         $this->fields->oneOf($values, 'show', self::SHOW, $path);
-        $this->fields->number($values, 'max', 0, self::MAX_LIMIT, $path);
+        $this->fields->number($values, 'max', self::NO_LIMIT, self::MAX_LIMIT, $path);
         $this->fields->rule($values, 'cond', $path);
         $this->fields->screens($values, 'hide', $path);
         $this->checkOverrides($values, $path);
@@ -99,8 +172,8 @@ class CategoryGroupFields
         foreach ($overrides as $index => $override) {
             $atOverride = sprintf('%s[%d]', $at, $index);
             $this->fields->onlyFields($override, self::OVERRIDE_FIELDS, $atOverride);
-            $this->fields->required($override, 'cat', $atOverride);
-            $this->fields->reference($override, 'cat', ['cat'], $atOverride);
+            $this->fields->required($override, self::OVERRIDE_CATEGORY, $atOverride);
+            $this->fields->reference($override, self::OVERRIDE_CATEGORY, [self::CATEGORY], $atOverride);
             $this->fields->titles($override, 't', $atOverride);
             $this->fields->flag($override, 'hide', $atOverride);
             $this->fields->text($override, 'badge', self::BADGE_LENGTH, $atOverride);
