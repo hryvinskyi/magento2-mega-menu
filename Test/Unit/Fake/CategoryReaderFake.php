@@ -1,0 +1,89 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
+
+use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface;
+
+/**
+ * A catalogue held in memory: the same categories in every store view, one root; below() lists the active ones
+ */
+class CategoryReaderFake implements ShownCategoriesInterface, CategoryPathsInterface
+{
+    /**
+     * Every path a category was looked up by, in the order it was asked
+     *
+     * @var list<string>
+     */
+    public array $pathsAsked = [];
+
+    /**
+     * @var array<int, CategoryFactInterface>
+     */
+    private array $categories = [];
+
+    /**
+     * @param list<CategoryFactInterface> $categories
+     * @param array<int,string> $paths category ID → its path of URL keys
+     * @param array<int,string> $addresses category ID → the address the default store view serves it at
+     * @param int $root
+     */
+    public function __construct(
+        array $categories = [],
+        private readonly array $paths = [],
+        private readonly array $addresses = [],
+        private readonly int $root = 2
+    ) {
+        foreach ($categories as $category) {
+            $this->categories[$category->getId()] = $category;
+        }
+    }
+
+    public function get(int $storeId, int $categoryId): ?CategoryFactInterface
+    {
+        return $this->categories[$categoryId] ?? null;
+    }
+
+    public function below(int $storeId, int $categoryId, int $depth): array
+    {
+        $below = [];
+        foreach ($this->categories as $category) {
+            if ($category->isActive()) {
+                $below[$category->getParentId()][] = $category;
+            }
+        }
+
+        return $below;
+    }
+
+    public function rootOf(int $storeId): int
+    {
+        return $this->root;
+    }
+
+    public function pathOf(int $categoryId): ?string
+    {
+        return $this->paths[$categoryId] ?? null;
+    }
+
+    public function addressOf(int $categoryId): string
+    {
+        return $this->addresses[$categoryId] ?? '';
+    }
+
+    public function idOfPath(string $path): ?int
+    {
+        $this->pathsAsked[] = $path;
+        $id = array_search($path, $this->paths, true);
+
+        return is_int($id) ? $id : null;
+    }
+}

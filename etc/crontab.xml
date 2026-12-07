@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="hryvinskyi_mega_menu_tick" instance="Hryvinskyi\MegaMenu\Cron\FollowChanges" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="hryvinskyi_mega_menu_nightly" instance="Hryvinskyi\MegaMenu\Cron\MarkNightlyRefresh"
+             method="execute">
+            <schedule>40 3 * * *</schedule>
+        </job>
+    </group>
+</config>

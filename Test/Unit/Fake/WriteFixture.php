@@ -1,0 +1,443 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
+
+use Hryvinskyi\MegaMenu\Model\Block\BannerBlock;
+use Hryvinskyi\MegaMenu\Model\Block\BlockKinds;
+use Hryvinskyi\MegaMenu\Model\Block\CategoryGroupBlock;
+use Hryvinskyi\MegaMenu\Model\Block\CmsBlock;
+use Hryvinskyi\MegaMenu\Model\Block\FilterBlock;
+use Hryvinskyi\MegaMenu\Model\Block\LinksBlock;
+use Hryvinskyi\MegaMenu\Model\Block\ProductsBlock;
+use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFact;
+use Hryvinskyi\MegaMenu\Model\Catalogue\PageFact;
+use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
+use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
+use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
+use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
+use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\CategoryGroupAmongLinks;
+use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\ItemEntries;
+use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\ItemWithoutSubmenu;
+use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\PartsAmongLinks;
+use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\TopLevelOnly;
+use Hryvinskyi\MegaMenu\Model\Write\BarCategories;
+use Hryvinskyi\MegaMenu\Model\Write\BarWriter;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupFields;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryLink;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupEntries;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryPicture;
+use Hryvinskyi\MegaMenu\Model\Write\ColumnWriter;
+use Hryvinskyi\MegaMenu\Model\Write\Head\HeadWriter;
+use Hryvinskyi\MegaMenu\Model\Write\Head\MenuHashes;
+use Hryvinskyi\MegaMenu\Model\Write\Head\PartRules;
+use Hryvinskyi\MegaMenu\Model\Write\Keys;
+use Hryvinskyi\MegaMenu\Model\Write\LinkedEntryWriter;
+use Hryvinskyi\MegaMenu\Model\Write\MenuBuilder;
+use Hryvinskyi\MegaMenu\Model\Write\ReferencedCategory;
+use Hryvinskyi\MegaMenu\Model\Write\Rule\EmptyCategory;
+use Hryvinskyi\MegaMenu\Model\Write\Rule\ListedNumber;
+use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
+use Hryvinskyi\MegaMenu\Model\Write\Screens;
+use Hryvinskyi\MegaMenu\Model\Write\Submenu\DropdownWriter;
+use Hryvinskyi\MegaMenu\Model\Write\Submenu\NoSubmenuWriter;
+use Hryvinskyi\MegaMenu\Model\Write\Submenu\PanelWriter;
+use Hryvinskyi\MegaMenu\Model\Write\Submenu\SubmenuWriters;
+use Hryvinskyi\MegaMenu\Model\Write\Submenu\TabsWriter;
+use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
+use Hryvinskyi\MegaMenu\Model\Written\Document\DocumentReader;
+use Hryvinskyi\MegaMenu\Model\Written\Document\DocumentWriter;
+use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuCodec;
+use Hryvinskyi\MegaMenu\Model\Written\WrittenParts;
+use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\ProductSourceInterface;
+
+/**
+ * The menu builder as the container builds it, over a shop a test fills: categories below the root 2, their
+ * availability, CMS pages and blocks, the settings, how the shop shows out-of-stock products, the pictures that can
+ * be made, and kinds of block
+ *
+ * Every store view has the code `de` and links starting from `https://shop.test/de/`. A category is served at
+ * `category-<id>.html`. A category whose figures a test does not set has nothing to buy; the settings start at the
+ * values the module ships with. The module's own kinds of block — `cats`, `links`, `banner`, `cms`, `filter` and
+ * `products` — are registered; a kind a test adds with the same code takes the place of the module's. The values of
+ * attributes come from `->attributeValues`; the product sources are the ones a test adds with `->source()`.
+ */
+class WriteFixture
+{
+    public const ROOT = 2;
+    public const STORE = 1;
+    public const MENU = 7;
+
+    /**
+     * @var MegaMenuConfigFake
+     */
+    public MegaMenuConfigFake $config;
+
+    /**
+     * @var StockDisplayFake
+     */
+    public StockDisplayFake $stock;
+
+    /**
+     * @var CategoryAvailabilityFake
+     */
+    public CategoryAvailabilityFake $availability;
+
+    /**
+     * @var list<CategoryFact>
+     */
+    private array $categories = [];
+
+    /**
+     * @var list<PageFact>
+     */
+    private array $pages = [];
+
+    /**
+     * @var PictureWriterFake
+     */
+    public PictureWriterFake $pictures;
+
+    /**
+     * @var CmsBlockReaderFake
+     */
+    public CmsBlockReaderFake $cmsBlocks;
+
+    /**
+     * @var AttributeValuesReaderFake
+     */
+    public AttributeValuesReaderFake $attributeValues;
+
+    /**
+     * @var list<BlockKindInterface>
+     */
+    private array $blocks = [];
+
+    /**
+     * @var list<ProductSourceInterface>
+     */
+    private array $sources = [];
+
+    /**
+     * @var list<BlockKindInterface> the module's own kinds, as the last builder built them
+     */
+    private array $ownBlocks = [];
+
+    public function __construct()
+    {
+        $this->config = new MegaMenuConfigFake();
+        $this->stock = new StockDisplayFake();
+        $this->availability = new CategoryAvailabilityFake();
+        $this->pictures = new PictureWriterFake();
+        $this->cmsBlocks = new CmsBlockReaderFake();
+        $this->attributeValues = new AttributeValuesReaderFake();
+    }
+
+    /**
+     * The address a category is served at
+     *
+     * @param int $id
+     * @return string
+     */
+    public static function url(int $id): string
+    {
+        return ReferenceKindsFixture::BASE . 'category-' . $id . '.html';
+    }
+
+    public function category(
+        int $id,
+        int $parentId,
+        string $name,
+        bool $active = true,
+        bool $inMenu = true,
+        string $image = '',
+        ?string $url = null
+    ): self {
+        $this->categories[] = new CategoryFact(
+            $id,
+            $parentId,
+            $name,
+            $url ?? self::url($id),
+            $active,
+            $inMenu,
+            $image
+        );
+
+        return $this;
+    }
+
+    /**
+     * Set a category's figures: how many products its page lists, how many of those are in stock, and whether
+     * anything in it or below it can be bought
+     */
+    public function figures(int $id, int $listed, int $inStock, bool $branchHasStock): self
+    {
+        $this->availability->set($id, $listed, $inStock, $branchHasStock);
+
+        return $this;
+    }
+
+    /**
+     * Give a category one listed product, in stock
+     */
+    public function stocked(int $id): self
+    {
+        return $this->figures($id, 1, 1, true);
+    }
+
+    public function page(string $identifier, string $title): self
+    {
+        $this->pages[] = new PageFact($identifier, $title, ReferenceKindsFixture::BASE . $identifier);
+
+        return $this;
+    }
+
+    public function block(BlockKindInterface $kind): self
+    {
+        $this->blocks[] = $kind;
+
+        return $this;
+    }
+
+    public function source(ProductSourceInterface $source): self
+    {
+        $this->sources[] = $source;
+
+        return $this;
+    }
+
+    /**
+     * Write a menu whose top level holds these parts, for store view 1
+     *
+     * @param list<array<array-key,mixed>> $kids
+     * @return WrittenMenuInterface
+     */
+    public function write(array $kids): WrittenMenuInterface
+    {
+        $builder = $this->builder();
+        $tree = TreeFixture::parser([...$this->ownBlocks, ...$this->blocks])->parse(TreeFixture::menu($kids));
+
+        return $builder->build(self::menu(), $tree, self::STORE);
+    }
+
+    /**
+     * The writer of a bar alone, as the last builder() built it
+     *
+     * @var BarWriter|null
+     */
+    private ?BarWriter $barWriter = null;
+
+    /**
+     * The writer of a bar alone — the top level, with nothing of what opens under its items — over this shop
+     *
+     * @return BarWriter
+     */
+    public function barWriter(): BarWriter
+    {
+        $this->builder();
+
+        return $this->barWriter ?? throw new \LogicException('The shop built no bar writer.');
+    }
+
+    public function builder(): MenuBuilder
+    {
+        $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
+        $links = ReferenceKindsFixture::kinds($categories, new PageReaderFake($this->pages));
+        $written = new WrittenFactoryFake();
+        $contexts = new WriteContextFactoryFake();
+        $session = new WriteSession($categories, $this->availability);
+        $empty = new EmptyCategory($session);
+        $listed = new ListedNumber($session, $this->stock);
+        $titles = new ShownTitle();
+        $keys = new Keys();
+        $screens = new Screens();
+        $categoryLinks = new CategoryLink($written);
+        $groups = new CategoryGroupEntries(
+            $links,
+            $session,
+            $this->config,
+            $empty,
+            $listed,
+            $titles,
+            TreeFixture::orders($session, $this->stock),
+            $categoryLinks,
+            $keys,
+            $written,
+            $written,
+            new CategoryPicture($this->pictures)
+        );
+        $linkedEntries = new LinkedEntryWriter($links, $this->config, $empty, $titles, $screens, $keys, $written);
+        $fields = TreeFixture::fieldChecker();
+        $this->ownBlocks = [
+            new CategoryGroupBlock(
+                new CategoryGroupFields($fields, TreeFixture::orders($session, $this->stock)),
+                $groups,
+                $session,
+                $listed,
+                $titles,
+                $categoryLinks,
+                $screens,
+                $keys,
+                $written,
+                $written
+            ),
+            new LinksBlock($fields, $linkedEntries, $titles, $screens, $keys, $written),
+            new BannerBlock($fields, $links, $this->config, $this->pictures, $titles, $screens, $keys, $written),
+            new CmsBlock($fields, $this->cmsBlocks, $titles, $screens, $keys, $written),
+            new FilterBlock(
+                $fields,
+                new ReferencedCategory($links),
+                $session,
+                $this->attributeValues,
+                $this->stock,
+                $titles,
+                $screens,
+                $keys,
+                $written,
+                $written,
+                $written
+            ),
+            new ProductsBlock(
+                $fields,
+                new ProductSources($this->sources),
+                new ReferencedCategory($links),
+                $session,
+                $listed,
+                $titles,
+                $categoryLinks,
+                $screens,
+                $keys,
+                $written,
+                $written
+            ),
+        ];
+        $columns = new ColumnWriter(
+            new BlockKinds([...$this->ownBlocks, ...$this->blocks]),
+            $screens,
+            $keys,
+            $written
+        );
+        $submenus = new SubmenuWriters([
+            new NoSubmenuWriter(),
+            new DropdownWriter($written),
+            new PanelWriter($columns, $written),
+            new TabsWriter(
+                $links,
+                $session,
+                $empty,
+                $listed,
+                $columns,
+                $contexts,
+                $keys,
+                $categoryLinks,
+                $written,
+                $written
+            ),
+        ]);
+        $among = new PartsAmongLinks([
+            new ItemEntries($linkedEntries, $submenus),
+            new CategoryGroupAmongLinks($groups),
+        ]);
+        $facts = TreeFixture::visitFacts();
+        $head = new HeadWriter(
+            new PartRules(TreeFixture::expressions(), new RuleVocabulary($facts), $facts),
+            new WrittenParts(),
+            new MenuHashes(new DocumentWriter()),
+            $written
+        );
+
+        $this->barWriter = new BarWriter(
+            new StoreViewsFake(),
+            $contexts,
+            new BarCategories($links),
+            $session,
+            new TopLevelOnly($among, [new ItemWithoutSubmenu($linkedEntries)])
+        );
+
+        return new MenuBuilder(
+            new StoreViewsFake(),
+            $contexts,
+            new BarCategories($links),
+            $session,
+            $among,
+            $head,
+            $written
+        );
+    }
+
+    /**
+     * The menu that is written: `main-menu`, named as the caller says, with the Design it gives or the defaults
+     *
+     * @param string $name
+     * @param MenuDesignInterface|null $design null for the Design of a menu nobody changed
+     * @return MenuInterface
+     */
+    public static function menu(string $name = 'Main menu', ?MenuDesignInterface $design = null): MenuInterface
+    {
+        $factory = new MenuFactoryFake();
+
+        return $factory->menu(
+            self::MENU,
+            'main-menu',
+            $name,
+            MenuInterface::PLACE_HEADER,
+            [self::STORE],
+            $design ?? (new MenuDesignReader($factory))->defaults(),
+            '2026-12-01 10:00:00',
+            'console'
+        );
+    }
+
+    /**
+     * A Design that differs from the defaults in the choices given
+     *
+     * @param array<string, string> $choices
+     * @return MenuDesignInterface
+     * @throws InvalidDesignException When a choice is not one the Design offers
+     */
+    public static function design(array $choices): MenuDesignInterface
+    {
+        return (new MenuDesignReader(new MenuFactoryFake()))->read($choices);
+    }
+
+    public static function codec(): WrittenMenuCodec
+    {
+        $written = new WrittenFactoryFake();
+
+        return new WrittenMenuCodec(
+            new DocumentWriter(),
+            new DocumentReader(
+                $written,
+                $written,
+                $written,
+                $written,
+                $written,
+                $written,
+                $written,
+                new MenuDesignReader(new MenuFactoryFake())
+            )
+        );
+    }
+
+    /**
+     * The titles of entries, in order
+     *
+     * @param list<WrittenEntryInterface> $entries
+     * @return list<string>
+     */
+    public static function titles(array $entries): array
+    {
+        return array_map(static fn (WrittenEntryInterface $entry): string => $entry->getTitle(), $entries);
+    }
+}

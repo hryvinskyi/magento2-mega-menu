@@ -1,0 +1,92 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
+
+use Hryvinskyi\MegaMenu\Model\Catalogue\FactFactoryInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\PageFactInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
+use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
+use Magento\Cms\Api\Data\PageInterface;
+use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\EntityManager\MetadataPool;
+use Magento\Store\Model\Store;
+
+/**
+ * Reads CMS pages from their tables, one query per answer
+ *
+ * A page is shown in a store view when it is enabled and assigned to the store view or to every store view; one
+ * assigned to the store view itself wins, as the storefront's own page lookup decides. The page's address is its
+ * identifier after the store view's base address.
+ */
+class PageReader implements PageReaderInterface
+{
+    /**
+     * @param ResourceConnection $resource
+     * @param MetadataPool $metadata
+     * @param StoreAddressInterface $addresses
+     * @param FactFactoryInterface $facts
+     * @param RowValues $rows
+     */
+    public function __construct(
+        private readonly ResourceConnection $resource,
+        private readonly MetadataPool $metadata,
+        private readonly StoreAddressInterface $addresses,
+        private readonly FactFactoryInterface $facts,
+        private readonly RowValues $rows
+    ) {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function get(int $storeId, string $identifier): ?PageFactInterface
+    {
+        $link = $this->metadata->getMetadata(PageInterface::class)->getLinkField();
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from(['page' => $this->resource->getTableName('cms_page')], ['identifier', 'title'])
+            ->join(
+                ['assigned' => $this->resource->getTableName('cms_page_store')],
+                'assigned.' . $link . ' = page.' . $link,
+                []
+            )
+            ->where('page.identifier = ?', $identifier)
+            ->where('page.is_active = ?', 1)
+            ->where('assigned.store_id IN (?)', [Store::DEFAULT_STORE_ID, $storeId])
+            ->order('assigned.store_id DESC')
+            ->limit(1);
+        $row = $connection->fetchRow($select);
+        if (!is_array($row)) {
+            return null;
+        }
+        $found = $this->rows->text($row, 'identifier');
+
+        return $this->facts->page(
+            $found,
+            $this->rows->text($row, 'title'),
+            $this->addresses->baseUrl($storeId) . $found
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function existsAnywhere(string $identifier): bool
+    {
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from($this->resource->getTableName('cms_page'), ['identifier'])
+            ->where('identifier = ?', $identifier)
+            ->limit(1);
+
+        return $connection->fetchCol($select) !== [];
+    }
+}

@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <!-- A menu published, placed, renamed or deleted: its written menus follow what is live. -->
+    <event name="hryvinskyi_mega_menu_live_changed">
+        <observer name="hryvinskyi_mega_menu_written_menus"
+                  instance="Hryvinskyi\MegaMenu\Observer\FollowLiveChange"/>
+    </event>
+
+    <!-- A category, a CMS page or a CMS block itself saved, deleted or moved marks the written menus stale. These
+         events fire for the entity and nothing else; the cache tags of a category are announced also for every
+         product save and stock change, which is why they are not followed here. -->
+    <event name="catalog_category_save_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="catalog_category_delete_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="category_move">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="cms_page_save_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="cms_page_delete_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="cms_block_save_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+    <event name="cms_block_delete_after">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+    </event>
+
+    <!-- Saved settings: the module's own, and the sections the written menus are written from (whether out-of-stock
+         products are shown, the categories' address suffix, the base addresses). -->
+    <event name="admin_system_config_changed_section_hryvinskyi_mega_menu">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowOwnSettingsSaved"/>
+    </event>
+    <event name="admin_system_config_changed_section_cataloginventory">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved"/>
+    </event>
+    <event name="admin_system_config_changed_section_catalog">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved"/>
+    </event>
+    <event name="admin_system_config_changed_section_web">
+        <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved"/>
+    </event>
+</config>

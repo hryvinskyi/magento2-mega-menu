@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <hryvinskyi_mega_menu>
+            <general>
+                <enabled>1</enabled>
+                <adapter>auto</adapter>
+            </general>
+            <catalog>
+                <include_in_menu>1</include_in_menu>
+                <unavailable>hide</unavailable>
+                <empty>hide</empty>
+            </catalog>
+            <loading>
+                <images>open</images>
+                <submenus>page</submenus>
+                <hover_delay>150</hover_delay>
+            </loading>
+            <versions>
+                <keep>25</keep>
+            </versions>
+            <developer>
+                <log>0</log>
+            </developer>
+        </hryvinskyi_mega_menu>
+    </default>
+</config>

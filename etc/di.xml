@@ -1,0 +1,631 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+
+    <!-- ===================================================================================================== -->
+    <!-- The tree: reading, printing, campaign changes and the difference between two versions                  -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\TreeParserInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\TreeParser"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\TreeChangesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\TreeChanges"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\TreeDiffInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\TreeDiff"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Tree\TreePartsFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\Factory\TreeFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Tree\TreeValuesFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\Factory\TreeFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Tree\TreeChangeFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\Factory\TreeFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Tree\TreeDifferenceFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Tree\Factory\TreeFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Rule\RuleCheckerInterface"
+                type="Hryvinskyi\MegaMenu\Model\Rule\RuleChecker"/>
+
+    <!-- Each member of the pools below is found by its own code; the item name only lets another module
+         replace or remove it. -->
+
+    <!-- Kinds of reference a part may hold (cat, cms, url, …): the modules that bring them add items here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds">
+        <arguments>
+            <argument name="kinds" xsi:type="array">
+                <item name="cat" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\CategoryLinkKind</item>
+                <item name="cms" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\PageLinkKind</item>
+                <item name="url" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\AddressLinkKind</item>
+                <item name="none" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\NoLinkKind</item>
+                <item name="root" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\RootLinkKind</item>
+                <item name="tab" xsi:type="object">Hryvinskyi\MegaMenu\Model\Reference\Kind\TabLinkKind</item>
+            </argument>
+        </arguments>
+    </type>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\KnownReferenceKindsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\ReferenceCheckersInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\ReferenceResolversInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\PortableReferencesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\Factory\ResolvedLinkFactoryAdapter"/>
+
+    <!-- Kinds of block a column may hold: the modules that bring them add items here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Block\BlockKinds">
+        <arguments>
+            <argument name="kinds" xsi:type="array">
+                <item name="cats" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\CategoryGroupBlock</item>
+                <item name="links" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\LinksBlock</item>
+                <item name="banner" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\BannerBlock</item>
+                <item name="cms" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\CmsBlock</item>
+                <item name="filter" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\FilterBlock</item>
+                <item name="products" xsi:type="object">Hryvinskyi\MegaMenu\Model\Block\ProductsBlock</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Ways a products block may choose its products: the modules that bring them add items here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources">
+        <arguments>
+            <argument name="sources" xsi:type="array">
+                <item name="new" xsi:type="object">Hryvinskyi\MegaMenu\Model\Product\Source\NewestFirst</item>
+                <item name="sale" xsi:type="object">Hryvinskyi\MegaMenu\Model\Product\Source\OnSale</item>
+                <item name="best" xsi:type="object">Hryvinskyi\MegaMenu\Model\Product\Source\BestSellers</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Pictures of a written menu, made from files of the media folder when the menu is written. -->
+    <preference for="Hryvinskyi\MegaMenu\Model\Picture\PictureWriterInterface"
+                type="Hryvinskyi\MegaMenu\Model\Picture\Adapter\MediaPictureWriter"/>
+
+    <!-- Kinds of part that give a menu its shape. A kind that stands among the items is added here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds">
+        <arguments>
+            <argument name="structural" xsi:type="array">
+                <item name="item" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\ItemPart</item>
+                <item name="col" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\ColumnPart</item>
+                <item name="link" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\LinkPart</item>
+                <item name="cats" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\CategoryGroupPart</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- What may open under an item, by the value of its `sub` field. -->
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Tree\Structure\MegaSubmenu"
+                 type="Hryvinskyi\MegaMenu\Model\Tree\Structure\PanelSubmenu">
+        <arguments>
+            <argument name="code" xsi:type="string">mega</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Tree\Structure\TabsSubmenu"
+                 type="Hryvinskyi\MegaMenu\Model\Tree\Structure\PanelSubmenu">
+        <arguments>
+            <argument name="code" xsi:type="string">tabs</argument>
+            <argument name="requiredFields" xsi:type="array">
+                <item name="src" xsi:type="string">src</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenu\Model\Tree\Structure\SubmenuStructures">
+        <arguments>
+            <argument name="structures" xsi:type="array">
+                <item name="none" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\NoSubmenu</item>
+                <item name="drop" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\DropdownSubmenu</item>
+                <item name="mega" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\MegaSubmenu</item>
+                <item name="tabs" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Structure\TabsSubmenu</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- What a campaign's change can do to a part. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Tree\Change\ChangeOperations">
+        <arguments>
+            <argument name="operations" xsi:type="array">
+                <item name="move" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Change\MoveOperation</item>
+                <item name="set" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tree\Change\SetOperation</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- The engine's windows onto the shop: categories, CMS pages and blocks, attribute values, stock display  -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\ShownCategories"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\CategoryPaths"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\PageReader"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\CmsBlockReaderInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\CmsBlockReader"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValuesReaderInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\AttributeValuesReader"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StockDisplay"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StoreAddress"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\FactFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Factory\FactFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\ShopStoreViewsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StoreViews"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewPresenceInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StoreViews"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewScopeInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StoreViews"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewLocaleInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\StoreViews"/>
+
+    <!-- ===================================================================================================== -->
+    <!-- The written menu: the tree answered from the catalogue for one store view                               -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\LinkFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\PictureFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\SubmenuFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\TabFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\ColumnFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\WrittenMenuFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\Factory\WrittenFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Write\WriteContextFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\Factory\WriteContextFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Write\AmongLinks\LinksWriterInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\AmongLinks\PartsAmongLinks"/>
+
+    <!-- What one write has read of the shop: every part of one write reads the same instance, so it stays shared. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\WriteSession" shared="true"/>
+
+    <!-- Kinds of part that stand among links (the bar, a dropdown), each replaced by the entries it yields. A kind
+         registered here is registered as a structural kind of the tree as well. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\AmongLinks\PartsAmongLinks">
+        <arguments>
+            <argument name="writers" xsi:type="array">
+                <item name="item" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\AmongLinks\ItemEntries</item>
+                <item name="cats" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\AmongLinks\CategoryGroupAmongLinks</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- What opens under an item, written by the value of its `sub` field. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\Submenu\SubmenuWriters">
+        <arguments>
+            <argument name="writers" xsi:type="array">
+                <item name="none" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\Submenu\NoSubmenuWriter</item>
+                <item name="drop" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\Submenu\DropdownWriter</item>
+                <item name="mega" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\Submenu\PanelWriter</item>
+                <item name="tabs" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\Submenu\TabsWriter</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <preference for="Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\NameCollationInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\Adapter\IcuNameCollation"/>
+
+    <!-- The orders a category group may put its categories in, by the value of its `sort` field. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrders">
+        <arguments>
+            <argument name="orders" xsi:type="array">
+                <item name="pos" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CatalogueOrder</item>
+                <item name="name" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\NameOrder</item>
+                <item name="count" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CountOrder</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- Display rules: the facts a rule may ask about a visit                                                  -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\VisitFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Visit\Factory\VisitFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuForVisitInterface"
+                type="Hryvinskyi\MegaMenu\Model\Visit\MenuForVisit"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\PageTypesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Visit\PageTypes"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Visit\VisitValuesFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Visit\Factory\VisitValuesAdapter"/>
+
+    <!-- Facts a display rule may ask about a visit: a module adds a fact with an item of its own. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Visit\VisitFacts">
+        <arguments>
+            <argument name="facts" xsi:type="array">
+                <item name="customer_group" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\Fact\CustomerGroupFact</item>
+                <item name="date" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\Fact\DateFact</item>
+                <item name="page_type" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\Fact\PageTypeFact</item>
+                <item name="category_page" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\Fact\CategoryPageFact</item>
+                <item name="cms_page" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\Fact\CmsPageFact</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- Types of page a rule may ask about, each the full action names (and their beginnings) that show it; a
+         request is of the first type that covers its action. A module adds a type with an item of its own. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Visit\PageTypes">
+        <arguments>
+            <argument name="types" xsi:type="array">
+                <item name="home" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Home</item>
+                <item name="category" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Category</item>
+                <item name="product" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Product</item>
+                <item name="cms" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Cms</item>
+                <item name="search" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Search</item>
+                <item name="cart" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Cart</item>
+                <item name="account" xsi:type="object">Hryvinskyi\MegaMenu\Model\Visit\PageType\Account</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Home" type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">home</argument>
+            <argument name="label" xsi:type="string" translate="true">Home</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="home" xsi:type="string">cms_index_index</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Category"
+                 type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">category</argument>
+            <argument name="label" xsi:type="string" translate="true">Category</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="view" xsi:type="string">catalog_category_view</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Product"
+                 type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">product</argument>
+            <argument name="label" xsi:type="string" translate="true">Product</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="view" xsi:type="string">catalog_product_view</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Cms" type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">cms</argument>
+            <argument name="label" xsi:type="string" translate="true">CMS</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="view" xsi:type="string">cms_page_view</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Search"
+                 type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">search</argument>
+            <argument name="label" xsi:type="string" translate="true">Search results</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="quick" xsi:type="string">catalogsearch_result_index</item>
+                <item name="advanced" xsi:type="string">catalogsearch_advanced_result</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Cart" type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">cart</argument>
+            <argument name="label" xsi:type="string" translate="true">Cart</argument>
+            <argument name="actions" xsi:type="array">
+                <item name="cart" xsi:type="string">checkout_cart_index</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Visit\PageType\Account"
+                 type="Hryvinskyi\MegaMenu\Model\Visit\PageType">
+        <arguments>
+            <argument name="code" xsi:type="string">account</argument>
+            <argument name="label" xsi:type="string" translate="true">Customer account</argument>
+            <argument name="prefixes" xsi:type="array">
+                <item name="account" xsi:type="string">customer_account_</item>
+            </argument>
+        </arguments>
+    </virtualType>
+
+    <!-- ===================================================================================================== -->
+    <!-- Menus and versions: reading, writing, settings                                                         -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuRepository"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\Versions"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\Versions"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\MenuScriptInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\MenuLoadingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\LeftOutLinksInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\VersionKeepingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Config\MenuLoggingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Config\MegaMenuConfig"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuCacheTagsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Cache\MenuCacheTags"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuCreationInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuRenamingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuPlacingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuDeletionInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuLockInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuStampInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\TakenCodesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\VersionStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\VersionStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Version\CampaignStoreInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\VersionStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Version\VersionLookupInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\VersionStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\MenuFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\Factory\MenuFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Cache\CachePurgerInterface"
+                type="Hryvinskyi\MegaMenu\Model\Cache\CachePurger"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Log\MenuLogInterface"
+                type="Hryvinskyi\MegaMenu\Model\Log\MenuLog"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Storage\TransactionInterface"
+                type="Hryvinskyi\MegaMenu\Model\Storage\Adapter\DatabaseTransaction"/>
+
+    <!-- ===================================================================================================== -->
+    <!-- The life of a menu: create, rename, duplicate, place, delete; which menu each header shows             -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuManagementInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\MenuManagement"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\NewMenuFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\Factory\NewMenuFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\HeaderSlots"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Menu\HeaderSlotsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\HeaderSlots"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuSeedsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Menu\Seed\MenuSeeds"/>
+
+    <!-- What a new menu may start from, in the order an admin is offered them: a module adds a seed with an item
+         of its own. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Menu\Seed\MenuSeeds">
+        <arguments>
+            <argument name="seeds" xsi:type="array">
+                <item name="catalogue" xsi:type="object" sortOrder="10">Hryvinskyi\MegaMenu\Model\Menu\Seed\CatalogueSeed</item>
+                <item name="copy" xsi:type="object" sortOrder="20">Hryvinskyi\MegaMenu\Model\Menu\Seed\CopySeed</item>
+                <item name="empty" xsi:type="object" sortOrder="30">Hryvinskyi\MegaMenu\Model\Menu\Seed\EmptySeed</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- Publishing and the schedule: which version is live at an instant, and when that changes                -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\PublishingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\Publishing"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\ScheduleInterface"
+                type="Hryvinskyi\MegaMenu\Model\Schedule\Schedule"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Schedule\SwitchFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Schedule\Factory\SwitchFactoryAdapter"/>
+
+    <!-- The console: listing the commands builds none of the services behind them. -->
+    <type name="Hryvinskyi\MegaMenu\Console\Command\PublishCommand">
+        <arguments>
+            <argument name="menus" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface\Proxy</argument>
+            <argument name="publishing" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\PublishingInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenu\Console\Command\PlaceCommand">
+        <arguments>
+            <argument name="menus" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface\Proxy</argument>
+            <argument name="management" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\MenuManagementInterface\Proxy</argument>
+            <argument name="stores" xsi:type="object">Magento\Store\Api\StoreRepositoryInterface\Proxy</argument>
+            <argument name="headers" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenu\Console\Command\ImportCommand">
+        <arguments>
+            <argument name="import" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\MenuImportInterface\Proxy</argument>
+            <argument name="files" xsi:type="object">Magento\Framework\Filesystem\Driver\File</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="hryvinskyi_mega_menu_publish" xsi:type="object">Hryvinskyi\MegaMenu\Console\Command\PublishCommand</item>
+                <item name="hryvinskyi_mega_menu_place" xsi:type="object">Hryvinskyi\MegaMenu\Console\Command\PlaceCommand</item>
+                <item name="hryvinskyi_mega_menu_import" xsi:type="object">Hryvinskyi\MegaMenu\Console\Command\ImportCommand</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- The written menu: stored, written when what is live changes, handed to the pages that print it          -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuWriterInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\MenuWriter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\MenuWriter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Write\PairLockInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\PairLock"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\DraftBarInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\DraftBar"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\WrittenMenuProviderInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenMenuProvider"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\WrittenMenuLookupInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenMenuProvider"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\WrittenHeadsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\WrittenDocumentsInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\WrittenStorageInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\WrittenPlacesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\DueWrittenMenusInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Written\CheckedDaysInterface"
+                type="Hryvinskyi\MegaMenu\Model\Written\WrittenStore"/>
+
+    <!-- The turns of a pair are kept by one instance per process, which knows the pairs this process is writing. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\PairLock" shared="true"/>
+
+    <!-- The bar on its own: every kind that stands among links as always, an item without what opens under it. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\BarWriter">
+        <arguments>
+            <argument name="links" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\AmongLinks\TopLevelOnly</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenu\Model\Write\AmongLinks\TopLevelOnly">
+        <arguments>
+            <argument name="writers" xsi:type="array">
+                <item name="item" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\AmongLinks\ItemWithoutSubmenu</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- A page that finds its written menu stored builds none of the services that write one. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Written\WrittenMenuProvider">
+        <arguments>
+            <argument name="firstWrite" xsi:type="object">Hryvinskyi\MegaMenu\Model\Written\FirstRequestWrite\Proxy</argument>
+        </arguments>
+    </type>
+
+    <!-- What the written menus do when what a storefront shows of a menu changed, keyed by the change's reason:
+         a module adds an item for a reason of its own. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Write\LiveChange\LiveChangeReactions">
+        <arguments>
+            <argument name="reactions" xsi:type="array">
+                <item name="published" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews</item>
+                <item name="placed" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews</item>
+                <item name="renamed" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews</item>
+                <item name="switched" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews</item>
+                <item name="deleted" xsi:type="object">Hryvinskyi\MegaMenu\Model\Write\LiveChange\PurgeDeletedMenu</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- Following the catalogue and the clock: what marks the written menus stale, and the scheduled pass       -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenu\Model\Stale\StaleMarksInterface"
+                type="Hryvinskyi\MegaMenu\Model\Stale\StaleMarks"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\ScheduledWorkInterface"
+                type="Hryvinskyi\MegaMenu\Model\Schedule\ScheduledWork"/>
+
+    <!-- A category that became empty or stopped being empty marks the written menus stale. -->
+    <type name="Hryvinskyi\CategoryAvailability\Model\ChangeListenerPool">
+        <arguments>
+            <argument name="listeners" xsi:type="array">
+                <item name="hryvinskyi_mega_menu" xsi:type="object">Hryvinskyi\MegaMenu\Model\Stale\AvailabilityListener</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- A saved section the written menus are written from marks them stale; the module's own section also purges
+         the pages of the store views it was saved for. -->
+    <type name="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved">
+        <arguments>
+            <argument name="reaction" xsi:type="object">Hryvinskyi\MegaMenu\Model\Stale\Settings\DependedSettingsSaved</argument>
+        </arguments>
+    </type>
+    <virtualType name="Hryvinskyi\MegaMenu\Observer\FollowOwnSettingsSaved"
+                 type="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved">
+        <arguments>
+            <argument name="reaction" xsi:type="object">Hryvinskyi\MegaMenu\Model\Stale\Settings\OwnSettingsSaved</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- ===================================================================================================== -->
+    <!-- Registries the storefront modules fill                                                                 -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Storefront\ThemeFamilies"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Storefront\ScriptAdaptersInterface"
+                type="Hryvinskyi\MegaMenu\Model\Storefront\ScriptAdapters"/>
+
+    <!-- Families of themes, asked in the order of each item's sortOrder: a storefront module adds an item here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Storefront\ThemeFamilies">
+        <arguments>
+            <argument name="families" xsi:type="array"/>
+        </arguments>
+    </type>
+
+    <!-- Scripts that open and close the menu, each found by its own code: a storefront module adds an item here. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Storefront\ScriptAdapters">
+        <arguments>
+            <argument name="adapters" xsi:type="array"/>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- The module's own log: var/log/mega_menu.log                                                            -->
+    <!-- ===================================================================================================== -->
+
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Log\Handler" type="Magento\Framework\Logger\Handler\Base">
+        <arguments>
+            <argument name="filesystem" xsi:type="object">Magento\Framework\Filesystem\Driver\File</argument>
+            <argument name="fileName" xsi:type="string">/var/log/mega_menu.log</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Hryvinskyi\MegaMenu\Model\Log\Logger" type="Magento\Framework\Logger\Monolog">
+        <arguments>
+            <argument name="name" xsi:type="string">HryvinskyiMegaMenu</argument>
+            <argument name="handlers" xsi:type="array">
+                <item name="file" xsi:type="object">Hryvinskyi\MegaMenu\Model\Log\Handler</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenu\Model\Log\MenuLog">
+        <arguments>
+            <argument name="logger" xsi:type="object">Hryvinskyi\MegaMenu\Model\Log\Logger</argument>
+        </arguments>
+    </type>
+
+    <!-- ===================================================================================================== -->
+    <!-- Export and import: a menu carried to another shop as one file that names nothing by a row id            -->
+    <!-- ===================================================================================================== -->
+
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuExportInterface"
+                type="Hryvinskyi\MegaMenu\Model\Transfer\MenuExport"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\MenuImportInterface"
+                type="Hryvinskyi\MegaMenu\Model\Transfer\MenuImport"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Transfer\TransferFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Transfer\Factory\TransferFactoryAdapter"/>
+    <!-- Every choice MissingLinkChoice names has a member, found by its code. -->
+    <type name="Hryvinskyi\MegaMenu\Model\Transfer\Choice\MissingLinkChoices">
+        <arguments>
+            <argument name="choices" xsi:type="array">
+                <item name="leave_out" xsi:type="object">Hryvinskyi\MegaMenu\Model\Transfer\Choice\LeaveOutChoice</item>
+                <item name="keep_address" xsi:type="object">Hryvinskyi\MegaMenu\Model\Transfer\Choice\KeepAddressChoice</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

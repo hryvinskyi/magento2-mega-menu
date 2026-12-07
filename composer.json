@@ -1,0 +1,44 @@
+{
+    "name": "hryvinskyi/magento2-mega-menu",
+    "description": "The mega menu engine for Magento 2: menus, their versions and schedule, the written menu of each store view, display rules, export and import, settings, permissions, cron jobs and console commands.",
+    "type": "magento2-module",
+    "version": "1.0.0",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Volodymyr Hryvinskyi",
+            "email": "volodymyr@hryvinskyi.com"
+        }
+    ],
+    "require": {
+        "php": "~8.1.0||~8.2.0||~8.3.0||~8.4.0||~8.5.0",
+        "ext-intl": "*",
+        "hryvinskyi/magento2-category-availability": "^1.0",
+        "hryvinskyi/magento2-clock": "^1.0",
+        "hryvinskyi/magento2-expression-tree": "^1.0",
+        "hryvinskyi/magento2-mega-menu-api": "^1.0",
+        "magento/framework": "*",
+        "magento/module-backend": "*",
+        "magento/module-catalog": "*",
+        "magento/module-catalog-inventory": "*",
+        "magento/module-cms": "*",
+        "magento/module-config": "*",
+        "magento/module-cron": "*",
+        "magento/module-customer": "*",
+        "magento/module-eav": "*",
+        "magento/module-sales": "*",
+        "magento/module-store": "*",
+        "magento/module-swatches": "*",
+        "magento/module-theme": "*",
+        "psr/log": "^1.1 || ^2.0 || ^3.0",
+        "symfony/console": "^5.4 || ^6.0 || ^7.0"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Hryvinskyi\\MegaMenu\\": ""
+        }
+    }
+}

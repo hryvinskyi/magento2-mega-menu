@@ -1,0 +1,88 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+declare(strict_types=1);
+
+namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
+
+use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+
+/**
+ * A column of a panel, so many twelfths wide, holding blocks
+ */
+class ColumnPart implements StructuralKindInterface
+{
+    private const CODE = 'col';
+    private const FIELDS = ['w', 'bw', 'hide'];
+    private const MIN_WIDTH = 1;
+    private const MAX_WIDTH = 12;
+
+    /**
+     * @param FieldChecker $fields
+     */
+    public function __construct(private readonly FieldChecker $fields)
+    {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getCode(): string
+    {
+        return self::CODE;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getFieldOrder(): ?array
+    {
+        return self::FIELDS;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function checkPlace(ValuesInterface $values, Place $place, int $depth, string $path): void
+    {
+        if ($place !== Place::Panel) {
+            throw new InvalidTreeException(__('A column stands in a panel.'), $path);
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function placeOfChildren(ValuesInterface $values): ?Place
+    {
+        return Place::Column;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function holdsParts(ValuesInterface $values): bool
+    {
+        return true;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function check(PartInterface $part, string $path): void
+    {
+        $values = $part->getValues();
+        $this->fields->onlyFields($values, self::FIELDS, $path);
+        $this->fields->required($values, 'w', $path);
+        $this->fields->number($values, 'w', self::MIN_WIDTH, self::MAX_WIDTH, $path);
+        $this->fields->widths($values, 'bw', $path);
+        $this->fields->screens($values, 'hide', $path);
+    }
+}

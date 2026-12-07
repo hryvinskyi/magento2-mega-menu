@@ -1,0 +1,163 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="hryvinskyi_mega_menu" resource="default" engine="innodb" comment="Mega menus">
+        <column xsi:type="int" name="menu_id" unsigned="true" nullable="false" identity="true" comment="Menu ID"/>
+        <column xsi:type="varchar" name="code" nullable="false" length="64" comment="Code that names the menu"/>
+        <column xsi:type="varchar" name="name" nullable="false" length="255" comment="Name of the menu"/>
+        <column xsi:type="varchar" name="place" nullable="false" length="16" default="header"
+                comment="Where the menu is shown: header or manual"/>
+        <column xsi:type="text" name="design" nullable="true" comment="Design of the menu, JSON"/>
+        <column xsi:type="datetime" name="updated_at" nullable="false" comment="Moment the menu last changed, UTC"/>
+        <column xsi:type="varchar" name="updated_by" nullable="false" length="255" default=""
+                comment="Who last changed the menu"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="menu_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="HRYVINSKYI_MEGA_MENU_CODE">
+            <column name="code"/>
+        </constraint>
+    </table>
+
+    <table name="hryvinskyi_mega_menu_store" resource="default" engine="innodb"
+           comment="Store views each mega menu serves">
+        <column xsi:type="int" name="menu_id" unsigned="true" nullable="false" identity="false"
+                comment="Menu that serves the store view"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" identity="false"
+                comment="Store view the menu serves"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="menu_id"/>
+            <column name="store_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_MEGA_MENU_STORE_MENU_ID_HRYVINSKYI_MEGA_MENU_MENU_ID"
+                    table="hryvinskyi_mega_menu_store" column="menu_id"
+                    referenceTable="hryvinskyi_mega_menu" referenceColumn="menu_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_MEGA_MENU_STORE_STORE_ID_STORE_STORE_ID"
+                    table="hryvinskyi_mega_menu_store" column="store_id"
+                    referenceTable="store" referenceColumn="store_id" onDelete="CASCADE"/>
+        <index referenceId="HRYVINSKYI_MEGA_MENU_STORE_STORE_ID" indexType="btree">
+            <column name="store_id"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_mega_menu_header" resource="default" engine="innodb"
+           comment="The menu placed in the header of each store view">
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" identity="false"
+                comment="Store view whose header shows the menu"/>
+        <column xsi:type="int" name="menu_id" unsigned="true" nullable="false" identity="false"
+                comment="Menu shown in the header"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="store_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_MEGA_MENU_HEADER_STORE_ID_STORE_STORE_ID"
+                    table="hryvinskyi_mega_menu_header" column="store_id"
+                    referenceTable="store" referenceColumn="store_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_MEGA_MENU_HEADER_MENU_ID_HRYVINSKYI_MEGA_MENU_MENU_ID"
+                    table="hryvinskyi_mega_menu_header" column="menu_id"
+                    referenceTable="hryvinskyi_mega_menu" referenceColumn="menu_id" onDelete="CASCADE"/>
+        <index referenceId="HRYVINSKYI_MEGA_MENU_HEADER_MENU_ID" indexType="btree">
+            <column name="menu_id"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_mega_menu_version" resource="default" engine="innodb"
+           comment="Versions of each mega menu: regular versions, the draft and campaigns">
+        <column xsi:type="int" name="version_id" unsigned="true" nullable="false" identity="true"
+                comment="Version ID"/>
+        <column xsi:type="int" name="menu_id" unsigned="true" nullable="false" identity="false"
+                comment="Menu the version belongs to"/>
+        <column xsi:type="varchar" name="kind" nullable="false" length="16"
+                comment="Kind of version: regular, draft or campaign"/>
+        <column xsi:type="int" name="number" unsigned="true" nullable="true" identity="false"
+                comment="Number of a regular version within its menu"/>
+        <column xsi:type="varchar" name="name" nullable="false" length="255" default=""
+                comment="Name of the version"/>
+        <column xsi:type="mediumtext" name="tree" nullable="true"
+                comment="Item tree of a regular version or the draft, JSON"/>
+        <column xsi:type="mediumtext" name="changes" nullable="true" comment="Changes a campaign makes, JSON"/>
+        <column xsi:type="datetime" name="live_from" nullable="true"
+                comment="Moment a regular version went live, UTC"/>
+        <column xsi:type="datetime" name="starts_at" nullable="true" comment="Moment a campaign starts, UTC"/>
+        <column xsi:type="datetime" name="ends_at" nullable="true" comment="Moment a campaign ends, UTC"/>
+        <column xsi:type="datetime" name="saved_at" nullable="false" comment="Moment the version was saved, UTC"/>
+        <column xsi:type="varchar" name="saved_by" nullable="false" length="255" default=""
+                comment="Who saved the version"/>
+        <column xsi:type="text" name="note" nullable="true" comment="Note on the version"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="version_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="FK_23D6F54DEB1AE0AB89A423CC43032007"
+                    table="hryvinskyi_mega_menu_version" column="menu_id"
+                    referenceTable="hryvinskyi_mega_menu" referenceColumn="menu_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="HRYVINSKYI_MEGA_MENU_VERSION_MENU_ID_KIND_NUMBER">
+            <column name="menu_id"/>
+            <column name="kind"/>
+            <column name="number"/>
+        </constraint>
+    </table>
+
+    <table name="hryvinskyi_mega_menu_written" resource="default" engine="innodb"
+           comment="The written menu of each mega menu and store view">
+        <column xsi:type="int" name="menu_id" unsigned="true" nullable="false" identity="false"
+                comment="Menu that was written"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" identity="false"
+                comment="Store view the menu was written for"/>
+        <column xsi:type="varchar" name="revision" nullable="false" length="40"
+                comment="Revision of the written menu"/>
+        <column xsi:type="varchar" name="bar_hash" nullable="false" length="40" comment="Hash of the bar"/>
+        <column xsi:type="varchar" name="submenus_hash" nullable="false" length="40"
+                comment="Hash of the submenus"/>
+        <column xsi:type="text" name="rules" nullable="true" comment="Display rules of the items, JSON"/>
+        <column xsi:type="text" name="flags" nullable="true" comment="Flags of the written menu, JSON"/>
+        <column xsi:type="mediumtext" name="document" nullable="false" comment="The written menu, JSON"/>
+        <column xsi:type="text" name="rule_dates" nullable="true"
+                comment="Dates on which a display rule changes its answer, JSON"/>
+        <column xsi:type="datetime" name="next_change_at" nullable="true"
+                comment="Next moment the written menu changes, UTC"/>
+        <column xsi:type="datetime" name="written_at" nullable="false"
+                comment="Moment the menu was written, UTC"/>
+        <column xsi:type="date" name="checked_on" nullable="true"
+                comment="The store's date last checked for rule dates"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="menu_id"/>
+            <column name="store_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="FK_F93D69A59494F51B87D09B7393AE92BC"
+                    table="hryvinskyi_mega_menu_written" column="menu_id"
+                    referenceTable="hryvinskyi_mega_menu" referenceColumn="menu_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="HRYVINSKYI_MEGA_MENU_WRITTEN_STORE_ID_STORE_STORE_ID"
+                    table="hryvinskyi_mega_menu_written" column="store_id"
+                    referenceTable="store" referenceColumn="store_id" onDelete="CASCADE"/>
+        <index referenceId="HRYVINSKYI_MEGA_MENU_WRITTEN_STORE_ID" indexType="btree">
+            <column name="store_id"/>
+        </index>
+        <index referenceId="HRYVINSKYI_MEGA_MENU_WRITTEN_NEXT_CHANGE_AT" indexType="btree">
+            <column name="next_change_at"/>
+        </index>
+    </table>
+
+    <table name="hryvinskyi_mega_menu_stale" resource="default" engine="innodb"
+           comment="Reasons the written menus have to be written again">
+        <column xsi:type="varchar" name="reason" nullable="false" length="32"
+                comment="Why the written menus are stale"/>
+        <column xsi:type="int" name="mark" unsigned="true" nullable="false" identity="false" default="1"
+                comment="Raised by every marking, so a pass removes only the reasons it has read"/>
+        <column xsi:type="datetime" name="marked_at" nullable="false" comment="Moment the reason was marked, UTC"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="reason"/>
+        </constraint>
+    </table>
+</schema>
