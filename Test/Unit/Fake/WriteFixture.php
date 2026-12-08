@@ -30,6 +30,14 @@ use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\PartsAmongLinks;
 use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\TopLevelOnly;
 use Hryvinskyi\MegaMenu\Model\Write\BarCategories;
 use Hryvinskyi\MegaMenu\Model\Write\BarWriter;
+use Hryvinskyi\MegaMenu\Model\Version\Version;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupLinks;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupView;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\GroupInDraft;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\GroupReferences;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\LeftOutCategories;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\PrintedCategories;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\ShownSubcategories;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupFields;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryLink;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupEntries;
@@ -58,9 +66,12 @@ use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuCodec;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenParts;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\CategoryGroupConversionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\CategoryGroupViewInterface;
 use Hryvinskyi\MegaMenuApi\Api\ProductSourceInterface;
 
 /**
@@ -263,6 +274,65 @@ class WriteFixture
         return new BlockKinds([...$this->ownBlocks, ...$this->blocks]);
     }
 
+    /**
+     * What the editor's screen of a category group reads, over a menu whose draft holds these parts
+     *
+     * The draft is the stored tree of menu 7, read through the parser over this shop's kinds, so a group is found
+     * where the parts put it and the place it stands in is the one the kinds give it.
+     *
+     * @param list<array<array-key,mixed>> $kids
+     * @return array{view: CategoryGroupViewInterface, links: CategoryGroupConversionInterface}
+     */
+    public function groupEditing(array $kids): array
+    {
+        $kinds = TreeFixture::partKindsOver($this->blockKinds());
+        $parser = TreeFixture::parserOver($kinds);
+        $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
+        $references = ReferenceKindsFixture::kinds($categories, new PageReaderFake($this->pages));
+        $session = new WriteSession($categories, $this->availability);
+        $drafts = new VersionStoreFake([
+            (new Version($parser))->withData(
+                1,
+                self::MENU,
+                VersionInterface::KIND_DRAFT,
+                null,
+                '',
+                TreeFixture::menu($kids),
+                null,
+                null,
+                null,
+                null,
+                '2026-12-01 10:00:00',
+                'admin',
+                '',
+                1
+            ),
+        ]);
+        $found = new GroupInDraft(
+            $drafts,
+            new StoreViewsFake(),
+            new WriteContextFactoryFake(),
+            new BarCategories($references),
+            $session,
+            $kinds
+        );
+        $groupReferences = new GroupReferences($references);
+        $factory = new GroupEditingFactoryFake();
+        $shown = new ShownSubcategories(
+            $session,
+            $groupReferences,
+            new LeftOutCategories($this->config, new EmptyCategory($session), $session),
+            new PrintedCategories(TreeFixture::orders($session, $this->stock)),
+            new ShownTitle(),
+            $factory
+        );
+
+        return [
+            'view' => new CategoryGroupView($found, $shown),
+            'links' => new CategoryGroupLinks($found, $shown, $groupReferences, $factory),
+        ];
+    }
+
     public function builder(): MenuBuilder
     {
         $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
@@ -277,13 +347,12 @@ class WriteFixture
         $screens = new Screens();
         $categoryLinks = new CategoryLink($written);
         $groups = new CategoryGroupEntries(
-            $links,
             $session,
-            $this->config,
-            $empty,
+            new GroupReferences($links),
+            new LeftOutCategories($this->config, $empty, $session),
+            new PrintedCategories(TreeFixture::orders($session, $this->stock)),
             $listed,
             $titles,
-            TreeFixture::orders($session, $this->stock),
             $categoryLinks,
             $keys,
             $written,

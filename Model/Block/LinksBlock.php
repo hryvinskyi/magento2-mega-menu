@@ -36,8 +36,15 @@ use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
  */
 class LinksBlock implements BlockKindInterface
 {
-    private const CODE = 'links';
-    private const FIELDS = ['t', 'cond', 'hide'];
+    /**
+     * The code a block of links names itself with, as the `k` field of a part holds it
+     */
+    public const CODE = 'links';
+
+    /**
+     * The fields a block of links takes: a heading, a display rule and the screens it is not shown on
+     */
+    public const FIELDS = ['t', 'cond', 'hide'];
     private const CHILD = 'link';
 
     /**

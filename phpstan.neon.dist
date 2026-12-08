@@ -50,6 +50,8 @@ parameters:
         - Test/phpstan/generated/MissingLinkFactory.stub
         - Test/phpstan/generated/ImportPreviewFactory.stub
         - Test/phpstan/generated/ArrivedMenuFactory.stub
+        - Test/phpstan/generated/CategoryGroupEntryFactory.stub
+        - Test/phpstan/generated/NewPartFactory.stub
     scanDirectories:
         - ../../../../generated/code
         - ../../../../dev/tests/integration/framework

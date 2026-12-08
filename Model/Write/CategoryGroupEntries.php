@@ -10,15 +10,14 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Write;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
-use Hryvinskyi\MegaMenu\Model\Reference\ReferenceResolversInterface;
-use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrders;
-use Hryvinskyi\MegaMenu\Model\Write\Rule\EmptyCategory;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\GroupReferences;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\LeftOutCategories;
+use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\PrintedCategories;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ListedNumber;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
-use Hryvinskyi\MegaMenuApi\Api\Config\LeftOutLinksInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\SubmenuFactoryInterface;
 
@@ -34,17 +33,13 @@ use Hryvinskyi\MegaMenuApi\Api\Written\SubmenuFactoryInterface;
  */
 class CategoryGroupEntries
 {
-    private const DEFAULT_ORDER = 'pos';
-    private const KIND = 'k';
-
     /**
-     * @param ReferenceResolversInterface $links
      * @param WriteSession $session
-     * @param LeftOutLinksInterface $config
-     * @param EmptyCategory $empty
+     * @param GroupReferences $references
+     * @param LeftOutCategories $leftOut
+     * @param PrintedCategories $printed
      * @param ListedNumber $listed
      * @param ShownTitle $titles
-     * @param CategoryOrders $orders
      * @param CategoryLink $categoryLinks
      * @param Keys $keys
      * @param EntryFactoryInterface $writtenEntries
@@ -52,13 +47,12 @@ class CategoryGroupEntries
      * @param CategoryPicture $pictures
      */
     public function __construct(
-        private readonly ReferenceResolversInterface $links,
         private readonly WriteSession $session,
-        private readonly LeftOutLinksInterface $config,
-        private readonly EmptyCategory $empty,
+        private readonly GroupReferences $references,
+        private readonly LeftOutCategories $leftOut,
+        private readonly PrintedCategories $printed,
         private readonly ListedNumber $listed,
         private readonly ShownTitle $titles,
-        private readonly CategoryOrders $orders,
         private readonly CategoryLink $categoryLinks,
         private readonly Keys $keys,
         private readonly EntryFactoryInterface $writtenEntries,
@@ -91,10 +85,7 @@ class CategoryGroupEntries
      */
     public function rootOf(ValuesInterface $group, WriteContextInterface $context): ?int
     {
-        $root = $group->child('root');
-        $resolved = $this->links->resolverOf($root->text(self::KIND))->resolve($root, $context);
-
-        return $resolved->isAvailable() ? $resolved->getCategoryId() : null;
+        return $this->references->rootOf($group, $context);
     }
 
     /**
@@ -114,7 +105,7 @@ class CategoryGroupEntries
         WriteContextInterface $context,
         bool $tiles = false
     ): array {
-        $overrides = $this->overrides($group, $context);
+        $overrides = $this->references->overridesOf($group, $context);
 
         return $this->level($group, $partId, $categoryId, $group->number('depth', 1), $overrides, $context, $tiles);
     }
@@ -144,7 +135,7 @@ class CategoryGroupEntries
         $titles = [];
         foreach ($this->session->childrenOf($context->getStoreId(), $parentId) as $category) {
             $override = $overrides[$category->getId()] ?? null;
-            if ($this->isLeftOut($group, $category, $override, $context)) {
+            if ($this->leftOut->leavesOut($group, $category, $override, $context)) {
                 continue;
             }
             $shown[] = $category;
@@ -154,14 +145,8 @@ class CategoryGroupEntries
                 $category->getName()
             );
         }
-        $sorted = $this->orders->get($group->text('sort', self::DEFAULT_ORDER))->sort($shown, $titles, $context);
-        $limit = $group->number('max');
-        if ($limit > 0) {
-            $sorted = array_slice($sorted, 0, $limit);
-        }
-
         $entries = [];
-        foreach ($sorted as $category) {
+        foreach ($this->printed->of($group, $shown, $titles, $context) as $category) {
             $below = $depth > 1
                 ? $this->level($group, $partId, $category->getId(), $depth - 1, $overrides, $context)
                 : [];
@@ -180,48 +165,5 @@ class CategoryGroupEntries
         }
 
         return $entries;
-    }
-
-    /**
-     * Whether the group leaves a category out
-     *
-     * @param ValuesInterface $group
-     * @param CategoryFactInterface $category
-     * @param ValuesInterface|null $override
-     * @param WriteContextInterface $context
-     * @return bool
-     */
-    private function isLeftOut(
-        ValuesInterface $group,
-        CategoryFactInterface $category,
-        ?ValuesInterface $override,
-        WriteContextInterface $context
-    ): bool {
-        return ($this->config->respectsIncludeInMenu() && !$category->isInMenu())
-            || ($group->flag('hideEmpty') && $this->empty->isEmpty($context->getStoreId(), $category->getId()))
-            || ($override?->flag('hide') ?? false)
-            || ($group->flag('rest') && in_array($category->getId(), $this->session->barCategoryIds(), true));
-    }
-
-    /**
-     * The group's overrides by the category each names
-     *
-     * @param ValuesInterface $group
-     * @param WriteContextInterface $context
-     * @return array<int, ValuesInterface>
-     */
-    private function overrides(ValuesInterface $group, WriteContextInterface $context): array
-    {
-        $overrides = [];
-        foreach ($group->children('ov') as $override) {
-            $reference = $override->child('cat');
-            $categoryId = $this->links->resolverOf($reference->text(self::KIND))->resolve($reference, $context)
-                ->getCategoryId();
-            if ($categoryId !== null) {
-                $overrides[$categoryId] = $override;
-            }
-        }
-
-        return $overrides;
     }
 }

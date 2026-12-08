@@ -116,6 +116,17 @@
     <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface"
                 type="Hryvinskyi\MegaMenu\Model\Editing\Factory\KindDescriptionFactoryAdapter"/>
 
+    <!--
+        A category group as the screen that edits one reads it, and the links it becomes when it is cut loose from
+        the catalogue. Both read the saved draft and store nothing.
+    -->
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\CategoryGroupViewInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupView"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Editing\CategoryGroupConversionInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupLinks"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Editing\EditingFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Editing\Factory\EditingFactoryAdapter"/>
+
     <!-- Kinds of part that give a menu its shape. A kind that stands among the items is added here. -->
     <type name="Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds">
         <arguments>

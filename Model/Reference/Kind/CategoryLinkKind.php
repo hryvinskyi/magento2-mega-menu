@@ -44,7 +44,11 @@ class CategoryLinkKind implements LinkKindInterface, ReferenceSearchInterface
 {
     public const CODE = 'cat';
 
-    private const ID = 'id';
+    /**
+     * The field of such a reference that names the category, by the ID its row has in this shop
+     */
+    public const ID = 'id';
+
     private const FIRST_ID = 1;
     private const PATH = 'path';
     private const ADDRESS = 'address';
