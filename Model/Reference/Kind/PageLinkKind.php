@@ -9,10 +9,13 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 
-use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\PageFactInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedPagesInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceMatchInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceQueryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
@@ -21,6 +24,8 @@ use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceMatchFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceSearchInterface;
 
 /**
  * A reference to a CMS page by its identifier: `{"k": "cms", "id": "contact"}`
@@ -28,8 +33,11 @@ use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
  * It leads to the page under its title, and is not available when no enabled page has the identifier in the store
  * view. The identifier is the same in every shop that has the page, so it travels as it is, with the page's address
  * beside it to be kept where the other shop has no page with the identifier.
+ *
+ * A person building a menu finds a page by its title, which is why this kind can also be searched; a match names
+ * the page's identifier, so two pages of one title are told apart.
  */
-class PageLinkKind implements LinkKindInterface
+class PageLinkKind implements LinkKindInterface, ReferenceSearchInterface
 {
     public const CODE = 'cms';
 
@@ -38,17 +46,19 @@ class PageLinkKind implements LinkKindInterface
 
     /**
      * @param ReferenceFields $fields
-     * @param PageReaderInterface $pages
+     * @param SearchedPagesInterface $pages
      * @param ResolvedLinkFactoryInterface $links
      * @param KindDescriptionFactoryInterface $kinds
      * @param FieldDescriptionFactoryInterface $descriptions
+     * @param ReferenceMatchFactoryInterface $matches
      */
     public function __construct(
         private readonly ReferenceFields $fields,
-        private readonly PageReaderInterface $pages,
+        private readonly SearchedPagesInterface $pages,
         private readonly ResolvedLinkFactoryInterface $links,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly FieldDescriptionFactoryInterface $descriptions
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly ReferenceMatchFactoryInterface $matches
     ) {
     }
 
@@ -98,9 +108,38 @@ class PageLinkKind implements LinkKindInterface
      */
     public function describe(): ?ReferenceDescriptionInterface
     {
-        return $this->kinds->referenceKind(self::CODE, (string)__('A page of the shop'), [
+        return $this->kinds->referenceKind(self::CODE, $this->label(), [
             $this->descriptions->text(self::ID, (string)__('Identifier of the page'), null, true),
         ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function find(ReferenceQueryInterface $query): array
+    {
+        $label = $this->label();
+
+        return array_map(
+            fn (PageFactInterface $page): ReferenceMatchInterface => $this->matches->found(
+                self::CODE,
+                $label,
+                [ReferenceFields::KIND => self::CODE, self::ID => $page->getIdentifier()],
+                $page->getTitle(),
+                $page->getIdentifier()
+            ),
+            $this->pages->named($query->getStoreId(), $query->getWords(), $query->getLimit())
+        );
+    }
+
+    /**
+     * The wording this kind reads under, translated
+     *
+     * @return string
+     */
+    private function label(): string
+    {
+        return (string)__('A page of the shop');
     }
 
     /**

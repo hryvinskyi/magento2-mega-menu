@@ -11,7 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\FactFactoryInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageFactInterface;
-use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedPagesInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
 use Magento\Cms\Api\Data\PageInterface;
@@ -25,8 +25,11 @@ use Magento\Store\Model\Store;
  * A page is shown in a store view when it is enabled and assigned to the store view or to every store view; one
  * assigned to the store view itself wins, as the storefront's own page lookup decides. The page's address is its
  * identifier after the store view's base address.
+ *
+ * A search reads the identifiers whose page matches in one query and then reads each of those pages as the store
+ * view shows it, so which of two pages of one identifier wins is decided in a single place.
  */
-class PageReader implements PageReaderInterface
+class PageReader implements SearchedPagesInterface
 {
     /**
      * @param ResourceConnection $resource
@@ -34,13 +37,15 @@ class PageReader implements PageReaderInterface
      * @param StoreAddressInterface $addresses
      * @param FactFactoryInterface $facts
      * @param RowValues $rows
+     * @param LikeWords $words
      */
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly MetadataPool $metadata,
         private readonly StoreAddressInterface $addresses,
         private readonly FactFactoryInterface $facts,
-        private readonly RowValues $rows
+        private readonly RowValues $rows,
+        private readonly LikeWords $words
     ) {
     }
 
@@ -74,6 +79,41 @@ class PageReader implements PageReaderInterface
             $this->rows->text($row, 'title'),
             $this->addresses->baseUrl($storeId) . $found
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function named(int $storeId, string $words, int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+        $link = $this->metadata->getMetadata(PageInterface::class)->getLinkField();
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->distinct(true)
+            ->from(['page' => $this->resource->getTableName('cms_page')], ['identifier'])
+            ->join(
+                ['assigned' => $this->resource->getTableName('cms_page_store')],
+                'assigned.' . $link . ' = page.' . $link,
+                []
+            )
+            ->where('page.is_active = ?', 1)
+            ->where('assigned.store_id IN (?)', [Store::DEFAULT_STORE_ID, $storeId])
+            ->where('page.title LIKE ?', $this->words->holding($words))
+            ->order('page.identifier ASC')
+            ->limit($limit);
+
+        $found = [];
+        foreach ($connection->fetchCol($select) as $identifier) {
+            $page = is_string($identifier) ? $this->get($storeId, $identifier) : null;
+            if ($page !== null) {
+                $found[] = $page;
+            }
+        }
+
+        return $found;
     }
 
     /**

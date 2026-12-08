@@ -11,12 +11,22 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedPagesInterface;
 
 /**
  * CMS pages held in memory: the ones a store view shows, and the identifiers of every page the shop has
+ *
+ * A search matches a shown page whose title holds the words, whatever their case, and answers them by identifier.
  */
-class PageReaderFake implements PageReaderInterface
+class PageReaderFake implements PageReaderInterface, SearchedPagesInterface
 {
+    /**
+     * Every search the pages were asked, as `<words>/<storeId>/<limit>`
+     *
+     * @var list<string>
+     */
+    public array $searchesAsked = [];
+
     /**
      * @var array<string, PageFactInterface>
      */
@@ -41,5 +51,23 @@ class PageReaderFake implements PageReaderInterface
     public function existsAnywhere(string $identifier): bool
     {
         return isset($this->shown[$identifier]) || in_array($identifier, $this->elsewhere, true);
+    }
+
+    public function named(int $storeId, string $words, int $limit): array
+    {
+        $this->searchesAsked[] = $words . '/' . $storeId . '/' . $limit;
+        $found = [];
+        foreach ($this->shown as $page) {
+            if (stripos($page->getTitle(), $words) !== false) {
+                $found[] = $page;
+            }
+        }
+        usort(
+            $found,
+            static fn (PageFactInterface $one, PageFactInterface $other): int
+                => $one->getIdentifier() <=> $other->getIdentifier()
+        );
+
+        return array_slice($found, 0, max(0, $limit));
     }
 }

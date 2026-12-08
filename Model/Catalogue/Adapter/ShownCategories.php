@@ -11,7 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\FactFactoryInterface;
-use Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedCategoriesInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
 use Magento\Catalog\Model\Category;
@@ -25,7 +25,7 @@ use Magento\Store\Model\StoreManagerInterface;
  * set in the store view; the address comes from the URL rewrite the catalogue generated for the store view. The
  * rows are read from the collection's query as they are, so no category model is loaded.
  */
-class ShownCategories implements ShownCategoriesInterface
+class ShownCategories implements SearchedCategoriesInterface
 {
     private const ADDRESS_WITHOUT_REWRITE = 'catalog/category/view/id/';
 
@@ -36,6 +36,7 @@ class ShownCategories implements ShownCategoriesInterface
      * @param FactFactoryInterface $facts
      * @param CategoryImage $images
      * @param RowValues $rows
+     * @param LikeWords $words
      */
     public function __construct(
         private readonly CategoryCollections $collections,
@@ -43,7 +44,8 @@ class ShownCategories implements ShownCategoriesInterface
         private readonly StoreAddressInterface $addresses,
         private readonly FactFactoryInterface $facts,
         private readonly CategoryImage $images,
-        private readonly RowValues $rows
+        private readonly RowValues $rows,
+        private readonly LikeWords $words
     ) {
     }
 
@@ -93,6 +95,52 @@ class ShownCategories implements ShownCategoriesInterface
         }
 
         return $below;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function named(int $storeId, string $words, int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+        $categories = $this->shownIn($storeId);
+        $categories->addAttributeToFilter('is_active', '1');
+        $categories->addAttributeToFilter('name', ['like' => $this->words->holding($words)]);
+        $categories->getSelect()->order(['name ASC', 'e.entity_id ASC'])->limit($limit);
+
+        $base = $this->addresses->baseUrl($storeId);
+        $found = [];
+        foreach ($categories->getConnection()->fetchAll($categories->getSelect()) as $row) {
+            if (is_array($row)) {
+                $found[] = $this->fact($row, $base, true);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function namesOf(int $storeId, array $categoryIds): array
+    {
+        $wanted = array_values(array_unique(array_filter($categoryIds, static fn (int $id): bool => $id > 0)));
+        if ($wanted === []) {
+            return [];
+        }
+        $categories = $this->shownIn($storeId);
+        $categories->addFieldToFilter('entity_id', ['in' => $wanted]);
+
+        $names = [];
+        foreach ($categories->getConnection()->fetchAll($categories->getSelect()) as $row) {
+            if (is_array($row)) {
+                $names[$this->rows->int($row, 'entity_id')] = $this->rows->text($row, 'name');
+            }
+        }
+
+        return $names;
     }
 
     /**

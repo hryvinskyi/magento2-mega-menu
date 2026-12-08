@@ -9,11 +9,14 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 
+use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface;
-use Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedCategoriesInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceMatchInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceQueryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
@@ -22,6 +25,8 @@ use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceMatchFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceSearchInterface;
 
 /**
  * A reference to a category of this shop: `{"k": "cat", "id": 12}`
@@ -31,8 +36,11 @@ use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
  * does not have it (it answers no link). Another shop reads it by its path of URL keys, since the ID is a row of
  * this shop; the address the default store view serves it at travels beside the path, to be kept where the other
  * shop lacks the category.
+ *
+ * A person building a menu finds a category by its name in the store view they are looking at, which is why this
+ * kind can also be searched; a match names the category it stands under, so two of one name are told apart.
  */
-class CategoryLinkKind implements LinkKindInterface
+class CategoryLinkKind implements LinkKindInterface, ReferenceSearchInterface
 {
     public const CODE = 'cat';
 
@@ -43,19 +51,21 @@ class CategoryLinkKind implements LinkKindInterface
 
     /**
      * @param ReferenceFields $fields
-     * @param ShownCategoriesInterface $categories
+     * @param SearchedCategoriesInterface $categories
      * @param CategoryPathsInterface $paths
      * @param ResolvedLinkFactoryInterface $links
      * @param KindDescriptionFactoryInterface $kinds
      * @param FieldDescriptionFactoryInterface $descriptions
+     * @param ReferenceMatchFactoryInterface $matches
      */
     public function __construct(
         private readonly ReferenceFields $fields,
-        private readonly ShownCategoriesInterface $categories,
+        private readonly SearchedCategoriesInterface $categories,
         private readonly CategoryPathsInterface $paths,
         private readonly ResolvedLinkFactoryInterface $links,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly FieldDescriptionFactoryInterface $descriptions
+        private readonly FieldDescriptionFactoryInterface $descriptions,
+        private readonly ReferenceMatchFactoryInterface $matches
     ) {
     }
 
@@ -105,9 +115,44 @@ class CategoryLinkKind implements LinkKindInterface
      */
     public function describe(): ?ReferenceDescriptionInterface
     {
-        return $this->kinds->referenceKind(self::CODE, (string)__('A category'), [
+        return $this->kinds->referenceKind(self::CODE, $this->label(), [
             $this->descriptions->number(self::ID, (string)__('The category'), self::FIRST_ID, null, true),
         ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function find(ReferenceQueryInterface $query): array
+    {
+        $storeId = $query->getStoreId();
+        $found = $this->categories->named($storeId, $query->getWords(), $query->getLimit());
+        $above = $this->categories->namesOf(
+            $storeId,
+            array_map(static fn (CategoryFactInterface $category): int => $category->getParentId(), $found)
+        );
+        $label = $this->label();
+
+        return array_map(
+            fn (CategoryFactInterface $category): ReferenceMatchInterface => $this->matches->found(
+                self::CODE,
+                $label,
+                [ReferenceFields::KIND => self::CODE, self::ID => $category->getId()],
+                $category->getName(),
+                $above[$category->getParentId()] ?? ''
+            ),
+            $found
+        );
+    }
+
+    /**
+     * The wording this kind reads under, translated
+     *
+     * @return string
+     */
+    private function label(): string
+    {
+        return (string)__('A category');
     }
 
     /**

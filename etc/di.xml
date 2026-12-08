@@ -59,6 +59,25 @@
     <preference for="Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface"
                 type="Hryvinskyi\MegaMenu\Model\Reference\Factory\ResolvedLinkFactoryAdapter"/>
 
+    <!--
+        The search over everything a menu can link to: the kinds that can search answer it, and the pool is where a
+        kind says it can.
+    -->
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\SearchedReferencesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\LinkKinds"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\LinkSearchInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\ReferenceSearch"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceQueryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\ReferenceQuery"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceMatchInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\ReferenceMatch"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Data\Reference\ReferenceMatchesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\ReferenceMatches"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceMatchFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\Factory\SearchFactoryAdapter"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Reference\SearchFactoryInterface"
+                type="Hryvinskyi\MegaMenu\Model\Reference\Factory\SearchFactoryAdapter"/>
+
     <!-- Kinds of block a column may hold: the modules that bring them add items here. -->
     <type name="Hryvinskyi\MegaMenu\Model\Block\BlockKinds">
         <arguments>
@@ -156,7 +175,11 @@
                 type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\ShownCategories"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface"
                 type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\CategoryPaths"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\SearchedCategoriesInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\ShownCategories"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface"
+                type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\PageReader"/>
+    <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\SearchedPagesInterface"
                 type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\PageReader"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Catalogue\CmsBlockReaderInterface"
                 type="Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\CmsBlockReader"/>

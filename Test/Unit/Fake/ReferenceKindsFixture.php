@@ -54,10 +54,11 @@ class ReferenceKindsFixture
         $fields = new ReferenceFields();
         $links = new ResolvedLinkFactoryFake();
         $descriptions = new DescriptionFactoryFake();
+        $searches = new SearchFactoryFake();
 
         return new LinkKinds([
-            new CategoryLinkKind($fields, $categories, $categories, $links, $descriptions, $descriptions),
-            new PageLinkKind($fields, $pages, $links, $descriptions, $descriptions),
+            new CategoryLinkKind($fields, $categories, $categories, $links, $descriptions, $descriptions, $searches),
+            new PageLinkKind($fields, $pages, $links, $descriptions, $descriptions, $searches),
             new AddressLinkKind($fields, new StoreAddressFake(self::BASE), $links, $descriptions, $descriptions),
             new NoLinkKind($fields, $links, $descriptions),
             new RootLinkKind($fields, $categories, $links, $descriptions),

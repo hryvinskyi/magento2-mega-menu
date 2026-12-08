@@ -13,19 +13,23 @@ use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Reference\PortableReferenceInterface;
 use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceCheckInterface;
 use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceResolverInterface;
+use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceSearchInterface;
 
 /**
  * The kinds of reference the shop has, by code
  *
  * Filled through the container configuration (argument `kinds`); a module adds a kind with an item of its own. A
  * kind is handed out in the one role the caller needs, so no caller holds a kind it could use for anything else.
+ * Searching is a role a kind may take on and most do not, so the kinds that can search are the ones that answer to
+ * it; the rest are left out of that list and never asked.
  */
 class LinkKinds implements
     KnownReferenceKindsInterface,
     ReferenceCheckersInterface,
     ReferenceResolversInterface,
     PortableReferencesInterface,
-    DescribedReferencesInterface
+    DescribedReferencesInterface,
+    SearchedReferencesInterface
 {
     /**
      * @var array<string, LinkKindInterface>
@@ -88,6 +92,21 @@ class LinkKinds implements
         }
 
         return $described;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function searches(): array
+    {
+        $searches = [];
+        foreach ($this->kinds as $kind) {
+            if ($kind instanceof ReferenceSearchInterface) {
+                $searches[] = $kind;
+            }
+        }
+
+        return $searches;
     }
 
     /**

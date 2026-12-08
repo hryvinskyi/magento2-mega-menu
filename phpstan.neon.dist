@@ -28,6 +28,9 @@ parameters:
         - Test/phpstan/generated/PageFactFactory.stub
         - Test/phpstan/generated/AttributeValueFactFactory.stub
         - Test/phpstan/generated/ResolvedLinkFactory.stub
+        - Test/phpstan/generated/ReferenceQueryFactory.stub
+        - Test/phpstan/generated/ReferenceMatchFactory.stub
+        - Test/phpstan/generated/ReferenceMatchesFactory.stub
         - Test/phpstan/generated/WrittenLinkFactory.stub
         - Test/phpstan/generated/WrittenPictureFactory.stub
         - Test/phpstan/generated/WrittenEntryFactory.stub
