@@ -109,8 +109,16 @@ class AddressLinkKind implements LinkKindInterface
      */
     public function describe(): ?ReferenceDescriptionInterface
     {
+        $inReference = '';
+
         return $this->kinds->referenceKind(self::CODE, (string)__('An address'), [
-            $this->descriptions->text(self::ADDRESS, (string)__('The address'), self::MAX_LENGTH, true),
+            $this->descriptions->text(
+                self::ADDRESS,
+                (string)__('The address'),
+                $inReference,
+                self::MAX_LENGTH,
+                true
+            ),
         ]);
     }
 

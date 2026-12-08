@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
@@ -38,6 +39,11 @@ class ItemPart implements StructuralKindInterface
      */
     public const CODE = 'item';
 
+    /**
+     * The glyph a screen draws an item's rows with
+     */
+    private const ICON = 'label';
+
     private const SUBMENU = 'sub';
     private const DEFAULT_SUBMENU = 'none';
     private const FIELDS = ['t', 'link', 'sub', 'w', 'badge', 'hl', 'cond', 'hide', 'src'];
@@ -55,13 +61,15 @@ class ItemPart implements StructuralKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param FieldGroups $groups
      */
     public function __construct(
         private readonly FieldChecker $fields,
         private readonly SubmenuStructures $submenus,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly FieldGroups $groups
     ) {
     }
 
@@ -141,25 +149,35 @@ class ItemPart implements StructuralKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $link = $this->groups->titleAndLink();
+        $submenu = (string)__('Submenu');
+        $emphasis = $this->groups->emphasis();
+
         return $this->kinds->kind(
             self::CODE,
             (string)__('Item'),
+            self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Title')),
-                $this->descriptions->reference('link', (string)__('Leads to'), self::LINKS, true),
-                $this->descriptions->choice(self::SUBMENU, (string)__('Opens'), $this->submenuChoices()),
-                $this->descriptions->choice('w', (string)__('Width of what opens'), [
+                $this->descriptions->titles('t', (string)__('Title'), $link),
+                $this->descriptions->reference('link', (string)__('Leads to'), $link, self::LINKS, true),
+                $this->descriptions->choice(
+                    self::SUBMENU,
+                    (string)__('Opens'),
+                    $submenu,
+                    $this->submenuChoices()
+                ),
+                $this->descriptions->choice('w', (string)__('Width of what opens'), $submenu, [
                     $this->descriptions->option(self::FULL_WIDTH, (string)__('The whole page')),
                 ]),
-                $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
-                $this->descriptions->flag('hl', (string)__('Stands out')),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
                 $this->descriptions->reference(
                     'src',
                     (string)__('Categories the tabs come from'),
+                    $submenu,
                     self::TAB_SOURCES
                 ),
+                $this->descriptions->text('badge', (string)__('Badge'), $emphasis, self::BADGE_LENGTH),
+                $this->descriptions->flag('hl', (string)__('Stands out'), $emphasis),
+                ...$this->common->whenShown(),
             ],
             self::PLACES,
             null,

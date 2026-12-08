@@ -32,6 +32,13 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 class CategoryGroupFields
 {
     /**
+     * The glyph a screen draws a category group's rows with
+     *
+     * Both the kind that stands among the items and the kind of block read it, so the two are drawn alike.
+     */
+    public const ICON = 'category';
+
+    /**
      * The fields a group takes, in the order they are written
      */
     public const FIELDS = [
@@ -73,38 +80,63 @@ class CategoryGroupFields
      */
     public function describe(): array
     {
+        $categories = (string)__('Categories');
+        $overrides = (string)__('In it now');
+        $inRecord = '';
+
         return [
-            $this->descriptions->titles('t', (string)__('Heading')),
-            $this->descriptions->reference('root', (string)__('Category'), self::ROOTS, true),
-            $this->descriptions->flag('rest', (string)__('Leave out the categories the bar links to')),
-            $this->descriptions->number('depth', (string)__('Levels'), self::MIN_DEPTH, self::MAX_DEPTH),
-            $this->descriptions->choice('sort', (string)__('Order'), $this->orderChoices()),
-            $this->descriptions->flag('hideEmpty', (string)__('Leave out categories with nothing to buy')),
-            $this->descriptions->flag('viewAll', (string)__('Show a link to the category itself')),
-            $this->descriptions->choice('show', (string)__('Shown as'), [
+            $this->descriptions->titles('t', (string)__('Heading'), $categories),
+            $this->descriptions->reference('root', (string)__('Category'), $categories, self::ROOTS, true),
+            $this->descriptions->flag(
+                'rest',
+                (string)__('Leave out the categories the bar links to'),
+                $categories
+            ),
+            $this->descriptions->number(
+                'depth',
+                (string)__('Levels'),
+                $categories,
+                self::MIN_DEPTH,
+                self::MAX_DEPTH
+            ),
+            $this->descriptions->choice('sort', (string)__('Order'), $categories, $this->orderChoices()),
+            $this->descriptions->flag(
+                'hideEmpty',
+                (string)__('Leave out categories with nothing to buy'),
+                $categories
+            ),
+            $this->descriptions->flag('viewAll', (string)__('Show a link to the category itself'), $categories),
+            $this->descriptions->choice('show', (string)__('Shown as'), $categories, [
                 $this->descriptions->option(self::SHOW_LINKS, (string)__('Links')),
                 $this->descriptions->option(self::SHOW_TILES, (string)__('Tiles with pictures')),
             ]),
-            $this->descriptions->flag('count', (string)__('Show the number of products')),
-            $this->descriptions->number('max', (string)__('At most this many'), self::NO_LIMIT, self::MAX_LIMIT),
+            $this->descriptions->flag('count', (string)__('Show the number of products'), $categories),
+            $this->descriptions->number(
+                'max',
+                (string)__('At most this many'),
+                $categories,
+                self::NO_LIMIT,
+                self::MAX_LIMIT
+            ),
             $this->descriptions->records(
                 self::OVERRIDES,
                 (string)__('Categories given a title of their own'),
+                $overrides,
                 [
                     $this->descriptions->reference(
                         self::OVERRIDE_CATEGORY,
                         (string)__('Category'),
+                        $inRecord,
                         [self::CATEGORY],
                         true
                     ),
-                    $this->descriptions->titles('t', (string)__('Title')),
-                    $this->descriptions->flag('hide', (string)__('Left out')),
-                    $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
+                    $this->descriptions->titles('t', (string)__('Title'), $inRecord),
+                    $this->descriptions->flag('hide', (string)__('Left out'), $inRecord),
+                    $this->descriptions->text('badge', (string)__('Badge'), $inRecord, self::BADGE_LENGTH),
                 ],
                 self::OVERRIDE_CATEGORY
             ),
-            $this->common->rule(),
-            $this->common->hiddenScreens(),
+            ...$this->common->whenShown(),
         ];
     }
 

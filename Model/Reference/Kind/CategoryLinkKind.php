@@ -119,8 +119,17 @@ class CategoryLinkKind implements LinkKindInterface, ReferenceSearchInterface
      */
     public function describe(): ?ReferenceDescriptionInterface
     {
+        $inReference = '';
+
         return $this->kinds->referenceKind(self::CODE, $this->label(), [
-            $this->descriptions->number(self::ID, (string)__('The category'), self::FIRST_ID, null, true),
+            $this->descriptions->number(
+                self::ID,
+                (string)__('The category'),
+                $inReference,
+                self::FIRST_ID,
+                null,
+                true
+            ),
         ]);
     }
 

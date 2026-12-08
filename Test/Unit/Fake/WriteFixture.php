@@ -19,6 +19,7 @@ use Hryvinskyi\MegaMenu\Model\Block\ProductsBlock;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFact;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageFact;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
 use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
@@ -362,7 +363,7 @@ class WriteFixture
         $linkedEntries = new LinkedEntryWriter($links, $this->config, $empty, $titles, $screens, $keys, $written);
         $fields = TreeFixture::fieldChecker();
         $descriptions = new DescriptionFactoryFake();
-        $common = new CommonFields($descriptions);
+        $common = new CommonFields($descriptions, new FieldGroups());
         $this->ownBlocks = [
             new CategoryGroupBlock(
                 TreeFixture::categoryGroupFields(),

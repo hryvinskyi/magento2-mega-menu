@@ -48,6 +48,11 @@ use Hryvinskyi\MegaMenuApi\Api\Written\LinkFactoryInterface;
 class FilterBlock implements BlockKindInterface
 {
     private const CODE = 'filter';
+
+    /**
+     * The glyph a screen draws the block's rows with
+     */
+    private const ICON = 'filter_alt';
     private const FIELDS = ['t', 'attr', 'cat', 'show', 'count', 'cond', 'hide'];
     private const ATTRIBUTE = 'attr';
     private const CATEGORY = 'cat';
@@ -137,30 +142,34 @@ class FilterBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $links = (string)__('Filter links');
+
         return $this->kinds->block(
             self::CODE,
-            (string)__('Filter links'),
+            $links,
+            self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->descriptions->titles('t', (string)__('Heading'), $links),
                 $this->descriptions->text(
                     self::ATTRIBUTE,
                     (string)__('Code of the attribute'),
+                    $links,
                     self::ATTRIBUTE_LENGTH,
                     true
                 ),
                 $this->descriptions->reference(
                     self::CATEGORY,
                     (string)__('Category the links lead into'),
+                    $links,
                     self::CATEGORY_KINDS,
                     true
                 ),
-                $this->descriptions->choice(self::SHOW, (string)__('Shown as'), [
+                $this->descriptions->choice(self::SHOW, (string)__('Shown as'), $links, [
                     $this->descriptions->option(self::LINKS, (string)__('Links')),
                     $this->descriptions->option(self::SWATCHES, (string)__('Swatches')),
                 ]),
-                $this->descriptions->flag('count', (string)__('Show the number of products')),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
+                $this->descriptions->flag('count', (string)__('Show the number of products'), $links),
+                ...$this->common->whenShown(),
             ]
         );
     }

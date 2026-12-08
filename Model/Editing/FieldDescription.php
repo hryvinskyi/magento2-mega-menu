@@ -16,7 +16,8 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldType;
 /**
  * One field of a part, as the kind that owns it describes it
  *
- * The limits belong to the types that have them; a field of any other type carries nothing for them.
+ * The limits belong to the types that have them; a field of any other type carries nothing for them. The section is
+ * the part of a form the field stands in, empty for the one a screen prints with no heading.
  */
 class FieldDescription implements FieldDescriptionInterface
 {
@@ -38,6 +39,7 @@ class FieldDescription implements FieldDescriptionInterface
     /**
      * @param string $name
      * @param string $label
+     * @param string $group
      * @param FieldType $type
      * @param bool $required
      * @param int|null $maxLength
@@ -51,6 +53,7 @@ class FieldDescription implements FieldDescriptionInterface
     public function __construct(
         private readonly string $name,
         private readonly string $label,
+        private readonly string $group,
         private readonly FieldType $type,
         private readonly bool $required = false,
         private readonly ?int $maxLength = null,
@@ -80,6 +83,14 @@ class FieldDescription implements FieldDescriptionInterface
     public function getLabel(): string
     {
         return $this->label;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getGroup(): string
+    {
+        return $this->group;
     }
 
     /**

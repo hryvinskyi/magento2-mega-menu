@@ -108,8 +108,10 @@ class PageLinkKind implements LinkKindInterface, ReferenceSearchInterface
      */
     public function describe(): ?ReferenceDescriptionInterface
     {
+        $inReference = '';
+
         return $this->kinds->referenceKind(self::CODE, $this->label(), [
-            $this->descriptions->text(self::ID, (string)__('Identifier of the page'), null, true),
+            $this->descriptions->text(self::ID, (string)__('Identifier of the page'), $inReference, null, true),
         ]);
     }
 

@@ -42,6 +42,11 @@ class LinksBlock implements BlockKindInterface
     public const CODE = 'links';
 
     /**
+     * The glyph a screen draws the block's rows with
+     */
+    private const ICON = 'list';
+
+    /**
      * The fields a block of links takes: a heading, a display rule and the screens it is not shown on
      */
     public const FIELDS = ['t', 'cond', 'hide'];
@@ -107,10 +112,10 @@ class LinksBlock implements BlockKindInterface
         return $this->kinds->block(
             self::CODE,
             (string)__('Links'),
+            self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Heading')),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
+                $this->descriptions->titles('t', (string)__('Heading'), (string)__('Links')),
+                ...$this->common->whenShown(),
             ],
             Place::Block
         );

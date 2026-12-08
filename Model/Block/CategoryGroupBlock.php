@@ -94,7 +94,12 @@ class CategoryGroupBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
-        return $this->kinds->block(self::CODE, (string)__('Subcategories of a category'), $this->fields->describe());
+        return $this->kinds->block(
+            self::CODE,
+            (string)__('Subcategories of a category'),
+            CategoryGroupFields::ICON,
+            $this->fields->describe()
+        );
     }
 
     /**

@@ -38,83 +38,113 @@ class DescriptionFactoryFake implements FieldDescriptionFactoryInterface, KindDe
     public function text(
         string $name,
         string $label,
+        string $group,
         ?int $maxLength = null,
         bool $required = false
     ): FieldDescriptionInterface {
-        return new FieldDescription($name, $label, FieldType::Text, $required, $maxLength);
+        return new FieldDescription($name, $label, $group, FieldType::Text, $required, $maxLength);
     }
 
-    public function flag(string $name, string $label): FieldDescriptionInterface
+    public function flag(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return new FieldDescription($name, $label, FieldType::Flag);
+        return new FieldDescription($name, $label, $group, FieldType::Flag);
     }
 
     public function number(
         string $name,
         string $label,
+        string $group,
         ?int $minimum = null,
         ?int $maximum = null,
         bool $required = false
     ): FieldDescriptionInterface {
-        return new FieldDescription($name, $label, FieldType::Number, $required, null, $minimum, $maximum);
+        return new FieldDescription($name, $label, $group, FieldType::Number, $required, null, $minimum, $maximum);
     }
 
     public function choice(
         string $name,
         string $label,
+        string $group,
         array $choices,
         bool $required = false
     ): FieldDescriptionInterface {
-        return new FieldDescription($name, $label, FieldType::Choice, $required, null, null, null, $choices);
+        return new FieldDescription($name, $label, $group, FieldType::Choice, $required, null, null, null, $choices);
     }
 
-    public function titles(string $name, string $label): FieldDescriptionInterface
+    public function titles(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return new FieldDescription($name, $label, FieldType::Titles);
+        return new FieldDescription($name, $label, $group, FieldType::Titles);
     }
 
     public function reference(
         string $name,
         string $label,
+        string $group,
         array $kinds,
         bool $required = false
     ): FieldDescriptionInterface {
-        return new FieldDescription($name, $label, FieldType::Reference, $required, null, null, null, [], $kinds);
+        return new FieldDescription(
+            $name,
+            $label,
+            $group,
+            FieldType::Reference,
+            $required,
+            null,
+            null,
+            null,
+            [],
+            $kinds
+        );
     }
 
-    public function rule(string $name, string $label): FieldDescriptionInterface
+    public function rule(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return new FieldDescription($name, $label, FieldType::Rule);
+        return new FieldDescription($name, $label, $group, FieldType::Rule);
     }
 
-    public function screens(string $name, string $label): FieldDescriptionInterface
+    public function screens(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return new FieldDescription($name, $label, FieldType::Screens);
+        return new FieldDescription($name, $label, $group, FieldType::Screens);
     }
 
-    public function widths(string $name, string $label): FieldDescriptionInterface
+    public function widths(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return new FieldDescription($name, $label, FieldType::Widths);
+        return new FieldDescription($name, $label, $group, FieldType::Widths);
     }
 
     public function record(
         string $name,
         string $label,
+        string $group,
         array $fields,
         bool $required = false
     ): FieldDescriptionInterface {
-        return new FieldDescription($name, $label, FieldType::Record, $required, null, null, null, [], [], $fields);
+        return new FieldDescription(
+            $name,
+            $label,
+            $group,
+            FieldType::Record,
+            $required,
+            null,
+            null,
+            null,
+            [],
+            [],
+            $fields
+        );
     }
 
     public function records(
         string $name,
         string $label,
+        string $group,
         array $fields,
         string $keyField
     ): FieldDescriptionInterface {
         return new FieldDescription(
             $name,
             $label,
+            $group,
             FieldType::RecordList,
             false,
             null,
@@ -130,6 +160,7 @@ class DescriptionFactoryFake implements FieldDescriptionFactoryInterface, KindDe
     public function kind(
         string $code,
         string $label,
+        string $icon,
         array $fields,
         array $places,
         ?Place $placeOfChildren = null,
@@ -140,6 +171,7 @@ class DescriptionFactoryFake implements FieldDescriptionFactoryInterface, KindDe
         return new KindDescription(
             $code,
             $label,
+            $icon,
             $fields,
             $places,
             $placeOfChildren,
@@ -152,6 +184,7 @@ class DescriptionFactoryFake implements FieldDescriptionFactoryInterface, KindDe
     public function block(
         string $code,
         string $label,
+        string $icon,
         array $fields,
         ?Place $placeOfChildren = null,
         array $startingValues = []
@@ -159,6 +192,7 @@ class DescriptionFactoryFake implements FieldDescriptionFactoryInterface, KindDe
         return new KindDescription(
             $code,
             $label,
+            $icon,
             $fields,
             [BlockParts::PLACE],
             $placeOfChildren,

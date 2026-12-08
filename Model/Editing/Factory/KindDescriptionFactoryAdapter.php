@@ -44,6 +44,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
     public function kind(
         string $code,
         string $label,
+        string $icon,
         array $fields,
         array $places,
         ?Place $placeOfChildren = null,
@@ -54,6 +55,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
         return $this->kinds->create([
             'code' => $code,
             'label' => $label,
+            'icon' => $icon,
             'fields' => $fields,
             'places' => $places,
             'placeOfChildren' => $placeOfChildren,
@@ -69,6 +71,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
     public function block(
         string $code,
         string $label,
+        string $icon,
         array $fields,
         ?Place $placeOfChildren = null,
         array $startingValues = []
@@ -76,6 +79,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
         return $this->kinds->create([
             'code' => $code,
             'label' => $label,
+            'icon' => $icon,
             'fields' => $fields,
             'places' => [BlockParts::PLACE],
             'placeOfChildren' => $placeOfChildren,

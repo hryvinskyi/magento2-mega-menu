@@ -29,6 +29,7 @@ use Hryvinskyi\MegaMenu\Model\Tree\Change\ChangeOperations;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\MoveOperation;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\SetOperation;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Tree\PartFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\BlockParts;
@@ -287,7 +288,7 @@ class TreeFixture
                 new StockDisplayFake()
             ),
             $descriptions,
-            new CommonFields($descriptions)
+            new CommonFields($descriptions, new FieldGroups())
         );
     }
 
@@ -301,14 +302,15 @@ class TreeFixture
     {
         $fields = self::fieldChecker();
         $descriptions = new DescriptionFactoryFake();
-        $common = new CommonFields($descriptions);
+        $groups = new FieldGroups();
+        $common = new CommonFields($descriptions, $groups);
 
         return new PartKinds(
             new BlockParts($blocks),
             [
-                new ItemPart($fields, self::submenuStructures(), $descriptions, $descriptions, $common),
+                new ItemPart($fields, self::submenuStructures(), $descriptions, $descriptions, $common, $groups),
                 new ColumnPart($fields, $descriptions, $descriptions, $common),
-                new LinkPart($fields, $descriptions, $descriptions),
+                new LinkPart($fields, $descriptions, $descriptions, $groups),
                 new CategoryGroupPart(self::categoryGroupFields(), $descriptions),
             ]
         );

@@ -105,6 +105,7 @@ class CategoryGroupPart implements StructuralKindInterface
         return $this->kinds->kind(
             self::CODE,
             (string)__('Subcategories of a category'),
+            CategoryGroupFields::ICON,
             $this->fields->describe(),
             self::PLACES
         );

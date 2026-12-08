@@ -45,12 +45,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function text(
         string $name,
         string $label,
+        string $group,
         ?int $maxLength = null,
         bool $required = false
     ): FieldDescriptionInterface {
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::Text,
             'required' => $required,
             'maxLength' => $maxLength,
@@ -60,9 +62,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     /**
      * @inheritDoc
      */
-    public function flag(string $name, string $label): FieldDescriptionInterface
+    public function flag(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return $this->fields->create(['name' => $name, 'label' => $label, 'type' => FieldType::Flag]);
+        return $this->fields->create([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => FieldType::Flag,
+        ]);
     }
 
     /**
@@ -71,6 +78,7 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function number(
         string $name,
         string $label,
+        string $group,
         ?int $minimum = null,
         ?int $maximum = null,
         bool $required = false
@@ -78,6 +86,7 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::Number,
             'required' => $required,
             'minimum' => $minimum,
@@ -91,12 +100,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function choice(
         string $name,
         string $label,
+        string $group,
         array $choices,
         bool $required = false
     ): FieldDescriptionInterface {
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::Choice,
             'required' => $required,
             'choices' => $choices,
@@ -106,9 +117,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     /**
      * @inheritDoc
      */
-    public function titles(string $name, string $label): FieldDescriptionInterface
+    public function titles(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return $this->fields->create(['name' => $name, 'label' => $label, 'type' => FieldType::Titles]);
+        return $this->fields->create([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => FieldType::Titles,
+        ]);
     }
 
     /**
@@ -117,12 +133,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function reference(
         string $name,
         string $label,
+        string $group,
         array $kinds,
         bool $required = false
     ): FieldDescriptionInterface {
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::Reference,
             'required' => $required,
             'referenceKinds' => $kinds,
@@ -132,25 +150,40 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     /**
      * @inheritDoc
      */
-    public function rule(string $name, string $label): FieldDescriptionInterface
+    public function rule(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return $this->fields->create(['name' => $name, 'label' => $label, 'type' => FieldType::Rule]);
+        return $this->fields->create([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => FieldType::Rule,
+        ]);
     }
 
     /**
      * @inheritDoc
      */
-    public function screens(string $name, string $label): FieldDescriptionInterface
+    public function screens(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return $this->fields->create(['name' => $name, 'label' => $label, 'type' => FieldType::Screens]);
+        return $this->fields->create([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => FieldType::Screens,
+        ]);
     }
 
     /**
      * @inheritDoc
      */
-    public function widths(string $name, string $label): FieldDescriptionInterface
+    public function widths(string $name, string $label, string $group): FieldDescriptionInterface
     {
-        return $this->fields->create(['name' => $name, 'label' => $label, 'type' => FieldType::Widths]);
+        return $this->fields->create([
+            'name' => $name,
+            'label' => $label,
+            'group' => $group,
+            'type' => FieldType::Widths,
+        ]);
     }
 
     /**
@@ -159,12 +192,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function record(
         string $name,
         string $label,
+        string $group,
         array $fields,
         bool $required = false
     ): FieldDescriptionInterface {
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::Record,
             'required' => $required,
             'fields' => $fields,
@@ -177,12 +212,14 @@ class FieldDescriptionFactoryAdapter implements FieldDescriptionFactoryInterface
     public function records(
         string $name,
         string $label,
+        string $group,
         array $fields,
         string $keyField
     ): FieldDescriptionInterface {
         return $this->fields->create([
             'name' => $name,
             'label' => $label,
+            'group' => $group,
             'type' => FieldType::RecordList,
             'fields' => $fields,
             'keyField' => $keyField,

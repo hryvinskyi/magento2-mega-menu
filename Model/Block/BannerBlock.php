@@ -45,6 +45,11 @@ use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 class BannerBlock implements BlockKindInterface
 {
     private const CODE = 'banner';
+
+    /**
+     * The glyph a screen draws the block's rows with
+     */
+    private const ICON = 'image';
     private const FIELDS = ['img', 'alt', 'kicker', 't', 'cta', 'link', 'tone', 'cond', 'hide'];
     private const PICTURE = 'img';
     private const PICTURE_FIELDS = ['file', 'w', 'h'];
@@ -123,23 +128,30 @@ class BannerBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $banner = (string)__('Banner');
+        $inRecord = '';
+
         return $this->kinds->block(
             self::CODE,
             (string)__('A banner'),
+            self::ICON,
             [
                 $this->descriptions->record(
                     self::PICTURE,
                     (string)__('Picture'),
+                    $banner,
                     [
                         $this->descriptions->text(
                             'file',
                             (string)__('File below the menu folder of the media folder'),
+                            $inRecord,
                             self::PATH_LENGTH,
                             true
                         ),
                         $this->descriptions->number(
                             'w',
                             (string)__('Width it is shown at'),
+                            $inRecord,
                             self::MIN_SIDE,
                             self::MAX_SIDE,
                             true
@@ -147,6 +159,7 @@ class BannerBlock implements BlockKindInterface
                         $this->descriptions->number(
                             'h',
                             (string)__('Height it is shown at'),
+                            $inRecord,
                             self::MIN_SIDE,
                             self::MAX_SIDE,
                             true
@@ -154,17 +167,16 @@ class BannerBlock implements BlockKindInterface
                     ],
                     true
                 ),
-                $this->descriptions->titles('alt', (string)__('What the picture shows')),
-                $this->descriptions->titles('kicker', (string)__('Kicker')),
-                $this->descriptions->titles('t', (string)__('Heading')),
-                $this->descriptions->titles('cta', (string)__('Call to action')),
-                $this->descriptions->reference(self::LINK, (string)__('Leads to'), self::LINKS),
-                $this->descriptions->choice('tone', (string)__('Tone'), array_map(
+                $this->descriptions->titles('alt', (string)__('What the picture shows'), $banner),
+                $this->descriptions->titles('kicker', (string)__('Kicker'), $banner),
+                $this->descriptions->titles('t', (string)__('Heading'), $banner),
+                $this->descriptions->titles('cta', (string)__('Call to action'), $banner),
+                $this->descriptions->reference(self::LINK, (string)__('Leads to'), $banner, self::LINKS),
+                $this->descriptions->choice('tone', (string)__('Tone'), $banner, array_map(
                     fn (string $tone): FieldChoiceInterface => $this->descriptions->option($tone, $this->tone($tone)),
                     self::TONES
                 )),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
+                ...$this->common->whenShown(),
             ]
         );
     }

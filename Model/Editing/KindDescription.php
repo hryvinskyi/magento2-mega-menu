@@ -36,6 +36,7 @@ class KindDescription implements KindDescriptionInterface
     /**
      * @param string $code
      * @param string $label
+     * @param string $icon
      * @param array<array-key,FieldDescriptionInterface> $fields
      * @param array<array-key,Place> $places
      * @param Place|null $placeOfChildren
@@ -46,6 +47,7 @@ class KindDescription implements KindDescriptionInterface
     public function __construct(
         private readonly string $code,
         private readonly string $label,
+        private readonly string $icon = '',
         array $fields = [],
         array $places = [],
         private readonly ?Place $placeOfChildren = null,
@@ -72,6 +74,14 @@ class KindDescription implements KindDescriptionInterface
     public function getLabel(): string
     {
         return $this->label;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getIcon(): string
+    {
+        return $this->icon;
     }
 
     /**

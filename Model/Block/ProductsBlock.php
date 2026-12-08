@@ -50,6 +50,11 @@ use Magento\Catalog\Model\Product;
 class ProductsBlock implements BlockKindInterface
 {
     private const CODE = 'products';
+
+    /**
+     * The glyph a screen draws the block's rows with
+     */
+    private const ICON = 'shopping_bag';
     private const FIELDS = ['t', 'src', 'cat', 'n', 'cond', 'hide'];
     private const SOURCE = 'src';
     private const CATEGORY = 'cat';
@@ -132,32 +137,37 @@ class ProductsBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $products = (string)__('Products');
+
         return $this->kinds->block(
             self::CODE,
-            (string)__('Products'),
+            $products,
+            self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Heading')),
+                $this->descriptions->titles('t', (string)__('Heading'), $products),
                 $this->descriptions->choice(
                     self::SOURCE,
                     (string)__('Products shown'),
+                    $products,
                     $this->sourceChoices(),
                     true
                 ),
                 $this->descriptions->reference(
                     self::CATEGORY,
                     (string)__('Category they come from'),
+                    $products,
                     self::CATEGORY_KINDS,
                     true
                 ),
                 $this->descriptions->number(
                     self::NUMBER,
                     (string)__('How many'),
+                    $products,
                     self::MIN_PRODUCTS,
                     self::MAX_PRODUCTS,
                     true
                 ),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
+                ...$this->common->whenShown(),
             ],
             null,
             [self::NUMBER => self::MAX_PRODUCTS]

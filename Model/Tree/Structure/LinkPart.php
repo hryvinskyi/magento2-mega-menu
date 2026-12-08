@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
+use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
@@ -31,6 +32,11 @@ class LinkPart implements StructuralKindInterface
      */
     public const CODE = 'link';
 
+    /**
+     * The glyph a screen draws a link's rows with
+     */
+    private const ICON = 'link';
+
     private const FIELDS = ['t', 'link', 'badge'];
     private const LINKS = ['cat', 'cms', 'url'];
     private const BADGE_LENGTH = 40;
@@ -39,11 +45,13 @@ class LinkPart implements StructuralKindInterface
      * @param FieldChecker $fields
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
+     * @param FieldGroups $groups
      */
     public function __construct(
         private readonly FieldChecker $fields,
         private readonly FieldDescriptionFactoryInterface $descriptions,
-        private readonly KindDescriptionFactoryInterface $kinds
+        private readonly KindDescriptionFactoryInterface $kinds,
+        private readonly FieldGroups $groups
     ) {
     }
 
@@ -107,13 +115,21 @@ class LinkPart implements StructuralKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $link = $this->groups->titleAndLink();
+
         return $this->kinds->kind(
             self::CODE,
             (string)__('Link'),
+            self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Title')),
-                $this->descriptions->reference('link', (string)__('Leads to'), self::LINKS, true),
-                $this->descriptions->text('badge', (string)__('Badge'), self::BADGE_LENGTH),
+                $this->descriptions->titles('t', (string)__('Title'), $link),
+                $this->descriptions->reference('link', (string)__('Leads to'), $link, self::LINKS, true),
+                $this->descriptions->text(
+                    'badge',
+                    (string)__('Badge'),
+                    $this->groups->emphasis(),
+                    self::BADGE_LENGTH
+                ),
             ],
             [Place::Block]
         );

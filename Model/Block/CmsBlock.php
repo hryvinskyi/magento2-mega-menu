@@ -37,6 +37,11 @@ use Magento\Cms\Model\Block;
 class CmsBlock implements BlockKindInterface
 {
     private const CODE = 'cms';
+
+    /**
+     * The glyph a screen draws the block's rows with
+     */
+    private const ICON = 'widgets';
     private const FIELDS = ['ident', 't', 'cond', 'hide'];
     private const IDENTIFIER = 'ident';
     private const IDENTIFIER_LENGTH = 255;
@@ -102,19 +107,22 @@ class CmsBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $block = (string)__('CMS block');
+
         return $this->kinds->block(
             self::CODE,
             (string)__('A CMS block'),
+            self::ICON,
             [
                 $this->descriptions->text(
                     self::IDENTIFIER,
                     (string)__('Identifier of the block'),
+                    $block,
                     self::IDENTIFIER_LENGTH,
                     true
                 ),
-                $this->descriptions->titles('t', (string)__('Heading')),
-                $this->common->rule(),
-                $this->common->hiddenScreens(),
+                $this->descriptions->titles('t', (string)__('Heading'), $block),
+                ...$this->common->whenShown(),
             ]
         );
     }

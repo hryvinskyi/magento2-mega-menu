@@ -32,6 +32,11 @@ class ColumnPart implements StructuralKindInterface
      */
     public const CODE = 'col';
 
+    /**
+     * The glyph a screen draws a column's rows with
+     */
+    private const ICON = 'view_column';
+
     private const FIELDS = ['w', 'bw', 'hide'];
     private const MIN_WIDTH = 1;
     private const MAX_WIDTH = 12;
@@ -110,19 +115,23 @@ class ColumnPart implements StructuralKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $column = (string)__('Column');
+
         return $this->kinds->kind(
             self::CODE,
-            (string)__('Column'),
+            $column,
+            self::ICON,
             [
                 $this->descriptions->number(
                     'w',
                     (string)__('Width in twelfths'),
+                    $column,
                     self::MIN_WIDTH,
                     self::MAX_WIDTH,
                     true
                 ),
-                $this->descriptions->widths('bw', (string)__('Width per screen')),
-                $this->common->hiddenScreens(),
+                $this->descriptions->widths('bw', (string)__('Width per screen'), $column),
+                $this->common->hiddenScreens($column),
             ],
             [Place::Panel],
             Place::Column,
