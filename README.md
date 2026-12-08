@@ -1,6 +1,6 @@
 # Mega menu engine for Magento 2
 
-The engine of the mega menu: menus, their versions and schedule, display rules, the **written menu** (a menu's live tree answered from the catalogue for one store view and stored), export and import, the settings' defaults, the permissions, the cron jobs and the console commands. It prints nothing on the storefront and has no admin page: a storefront module prints a menu, and an admin module holds the page where menus are created and the settings screen.
+The engine of the mega menu: menus, their versions and schedule, display rules, the **written menu** (a menu's live tree answered from the catalogue for one store view and stored), export and import, the settings' defaults, the permissions, the cron jobs and the console commands. It prints nothing on the storefront and has no admin page: a storefront module prints a menu, and an admin module holds the page where menus are created, the editor that changes their drafts and the settings screen.
 
 ## What it does for a store
 
@@ -8,6 +8,8 @@ The engine of the mega menu: menus, their versions and schedule, display rules, 
 - **Versions.** A *regular* version is numbered, published and never edited. A *draft* is the working copy of the regular menu, at most one for each menu. A *campaign* is a named list of changes laid over the regular menu from a start to an end. Which version is live at an instant is the campaign that started latest among those running, otherwise the regular version in effect. A campaign's end instant is no longer part of it.
 - **The menu is written when something it shows changes, and not when a page asks.** A page reads the written menu from a table of this package and queries nothing of the catalogue. A missing written menu is written on the first request that needs it, by the same writer.
 - **A menu follows the catalogue.** A renamed category, a category added to a category group, a category that ran out of stock or came back, and a CMS page or block that changed reach the written menu within two cron runs, with no publish.
+- **A draft is edited by a screen that knows no kind by name.** Every kind of part, shape of submenu and kind of reference describes itself (`describe()`), and the admin module's editor draws its forms and decides its drops from those descriptions. A kind another module adds is edited with no change to the editor. The engine also answers what the editor asks of the shop: a search over the categories and pages a menu can link to, the whole menu of a draft written for a store view in memory, a category group as a screen reads it, and the links a group becomes.
+- **A draft saved while two people edit one menu is checked.** A save names the revision of the draft it read, and a save made against a revision the draft no longer holds is refused (`Exception\StaleDraftException`) with nothing stored.
 - **Display rules** show a part to some visitors only: by customer group, by date, by the type of page, by the category page or the CMS page. A part whose rule fails is not written into the page at all, with everything inside it.
 - **Export and import** move menus with their versions between shops. A link is written as a category's URL key path or a CMS page's identifier, so the file holds no row id of the shop it came from.
 
@@ -64,7 +66,7 @@ On its own the engine changes nothing a visitor sees. A menu is created on the a
 
 ## What this release does not have
 
-- **No editor.** A menu's draft starts from a seed (below) and cannot be edited in the admin. A menu richer than the catalogue seed arrives by import. A menu's Design (alignment, capitals, what opens a submenu, the animation, the phone behaviour, when pictures and submenus load, the breakpoint its bar starts at) is set by an import only.
+- **The editor changes a menu's tree and nothing else.** A menu's draft starts from a seed (below) and is edited in the admin module's editor. A menu's Design (alignment, capitals, what opens a submenu, the animation, the phone behaviour, when pictures and submenus load, the breakpoint its bar starts at) is set by an import only, and no screen edits a display rule, the screens a part is hidden on or a column's width for each screen: the editor keeps them as they are.
 - **No versions page and no scheduled publish from the admin.** A menu is published and placed from the console. A campaign arrives by import, and the engine switches to it and back by the clock.
 - **No overview and no checks, no click totals, no suggestions.**
 - **A banner's picture does not travel in an export file.** The file names the picture by its path in the media folder; copy the file to the other shop's media folder by hand.
@@ -95,8 +97,8 @@ The package declares the resources, and the admin module checks them. Give a rol
 
 | Resource id | Title | Where in the tree | Opens |
 |---|---|---|---|
-| `Hryvinskyi_MegaMenu::view` | **See the module** | **Content** > **Elements** | The menu and the page **Menus**, read-only. |
-| `Hryvinskyi_MegaMenu::menus` | **Change menus** | below **See the module** | Creating, renaming, duplicating and deleting a menu, and export and import. |
+| `Hryvinskyi_MegaMenu::view` | **See the module** | **Content** > **Elements** | The menu, the page **Menus** and the editor of a menu, read-only. |
+| `Hryvinskyi_MegaMenu::menus` | **Change menus** | below **See the module** | Creating, renaming, duplicating and deleting a menu, export and import, and changing a menu's draft in the editor. |
 | `Hryvinskyi_MegaMenu::publish` | **Publish and schedule** | below **See the module** | Nothing in this release: publishing is a console command, which checks no permission. |
 | `Hryvinskyi_MegaMenu::config` | **Change the settings** | **Stores** > **Settings** > **Configuration** | The section **Mega Menu** of the configuration. |
 
@@ -130,8 +132,8 @@ Imports every menu of an export file as a draft. A link to a category or CMS pag
 | `hryvinskyi_mega_menu` | `menu_id`, `code` (unique), `name`, `place` (`header`, `manual`), `design` (JSON), `updated_at`, `updated_by`. |
 | `hryvinskyi_mega_menu_store` | The store views a menu serves: `menu_id`, `store_id`. |
 | `hryvinskyi_mega_menu_header` | The header slot: `store_id` (primary key), `menu_id`. One menu for each store view. |
-| `hryvinskyi_mega_menu_version` | `version_id`, `menu_id`, `kind` (`regular`, `draft`, `campaign`), `number`, `name`, `tree` (JSON), `changes` (JSON), `live_from`, `starts_at`, `ends_at`, `saved_at`, `saved_by`, `note`. |
-| `hryvinskyi_mega_menu_written` | The written menu: `menu_id`, `store_id` (primary key together), `revision`, `bar_hash`, `submenus_hash`, `rules`, `flags`, `document`, `rule_dates`, `next_change_at`, `written_at`, `checked_on`. |
+| `hryvinskyi_mega_menu_version` | `version_id`, `menu_id`, `kind` (`regular`, `draft`, `campaign`), `number`, `name`, `tree` (JSON), `changes` (JSON), `live_from`, `starts_at`, `ends_at`, `saved_at`, `saved_by`, `note`, `revision` (how many times the tree was stored, from 1; a save of a draft names it). |
+| `hryvinskyi_mega_menu_written` | The written menu: `menu_id`, `store_id` (primary key together), `revision`, `bar_hash`, `submenus_hash`, `rules`, `flags`, `document`, `rule_dates`, `next_change_at`, `written_at`, `checked_on`. Its `revision` is a hash of what a store view is shown, not the version's counter. |
 | `hryvinskyi_mega_menu_stale` | Why the written menus must be written again: `reason` (primary key: `catalogue`, `availability`, `settings`, `nightly`), `mark`, `marked_at`. |
 
 Instants are stored in UTC. No table holds a customer, a session or an address. Every table goes with its menu or its store view. A banner's pictures are resized into `pub/media/mega_menu/cache/<width>x<height>/`, and the log is `var/log/mega_menu.log`.
@@ -268,12 +270,14 @@ A menu arrives as "‹name› (imported)" with the next free identifier, the fil
 
 ## Extension points
 
-The interfaces a member implements are `@api`, in `hryvinskyi/magento2-mega-menu-api`. Of the pool classes below, `ThemeFamilies` and `ScriptAdapters` carry `@api`; the other six are the engine's own and carry no `@api` mark. Add to a pool only in your module's **global** `etc/di.xml`: an area `di.xml` that names the argument replaces the whole list in that area instead of adding to it.
+The interfaces a member implements are `@api`, in `hryvinskyi/magento2-mega-menu-api`. Of the pool classes below, `ThemeFamilies` and `ScriptAdapters` carry `@api`; the others are the engine's own and carry no `@api` mark. Add to a pool only in your module's **global** `etc/di.xml`: an area `di.xml` that names the argument replaces the whole list in that area instead of adding to it.
 
 | To add | Implement | Pool class | Argument | Members now |
 |---|---|---|---|---|
-| A reference kind | `Api\LinkKindInterface` (it extends `Api\Reference\ReferenceCheckInterface`, `ReferenceResolverInterface` and `PortableReferenceInterface`) | `Hryvinskyi\MegaMenu\Model\Reference\LinkKinds` | `kinds` | `cat`, `cms`, `url`, `none`, `root`, `tab` |
+| A reference kind | `Api\LinkKindInterface` (it extends `Api\Reference\ReferenceCheckInterface`, `ReferenceResolverInterface` and `PortableReferenceInterface`; add `Api\Reference\ReferenceSearchInterface` to make it searchable) | `Hryvinskyi\MegaMenu\Model\Reference\LinkKinds` | `kinds` | `cat`, `cms`, `url`, `none`, `root`, `tab` |
 | A block kind | `Api\BlockKindInterface` | `Hryvinskyi\MegaMenu\Model\Block\BlockKinds` | `kinds` | `cats`, `links`, `banner`, `cms`, `filter`, `products` |
+| A kind of part that gives a menu its shape | `Api\Tree\StructuralKindInterface` | `Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds` | `structural` | `item`, `col`, `link`, `cats` |
+| A shape of submenu | `Api\Tree\SubmenuStructureInterface` | `Hryvinskyi\MegaMenu\Model\Tree\Structure\SubmenuStructures` | `structures` | `none`, `drop`, `mega`, `tabs` |
 | A product source | `Api\ProductSourceInterface` | `Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources` | `sources` | `new`, `sale`, `best` |
 | A seed | `Api\MenuSeedInterface` | `Hryvinskyi\MegaMenu\Model\Menu\Seed\MenuSeeds` | `seeds` | `catalogue`, `copy`, `empty` |
 | A visit fact | `Api\VisitFactInterface` | `Hryvinskyi\MegaMenu\Model\Visit\VisitFacts` | `facts` | `customer_group`, `date`, `page_type`, `category_page`, `cms_page` |
@@ -285,7 +289,7 @@ The interfaces a member implements are `@api`, in `hryvinskyi/magento2-mega-menu
 
 | Pool | Finds a member by | A wrong item name costs |
 |---|---|---|
-| `LinkKinds`, `BlockKinds`, `ProductSources`, `VisitFacts`, `PageTypes`, `ScriptAdapters` | The member's own `getCode()` | Nothing. The name only lets another module replace or remove the item. |
+| `LinkKinds`, `BlockKinds`, `PartKinds`, `SubmenuStructures`, `ProductSources`, `VisitFacts`, `PageTypes`, `ScriptAdapters` | The member's own `getCode()` | Nothing. The name only lets another module replace or remove the item. |
 | `BlockRenderers`, `SubmenuRenderers` (storefront module) | The member's own `getKind()` | Nothing, as above. |
 | `FamilyPresentations` (storefront module) | The item name, read as the theme family's code | The family has no presentation: it prints no stylesheet and no critical style, and the menu brings its own button and drawer. |
 | `AdapterBootstraps` (storefront module) | The item name, read as the script adapter's code | The adapter has no bootstrap: the menu's script is never started, and the submenus always come with the page. |
@@ -352,6 +356,26 @@ Listen for the event `hryvinskyi_mega_menu_live_changed`, in your module's `etc/
 ### Add a theme family or a script adapter
 
 The two registries are filled by a storefront module. The storefront module's README, *Extension points*, shows both, with the presentation and the bootstrap that go with them.
+
+### Describe a kind so the editor can edit it
+
+A block kind, a structural kind, a shape of submenu and a reference kind each answer `describe()`, built with `Api\Editing\KindDescriptionFactoryInterface` and `FieldDescriptionFactoryInterface`, which a kind takes by interface. A description names the kind's fields, each with one of eleven types (`text`, `flag`, `number`, `choice`, `titles`, `reference`, `rule`, `screens`, `widths`, `record`, `records`), the places the kind may stand in, what it holds, the fields a new part starts with and the kinds it starts out holding. The editor draws the first eight types and shows the last three as unchangeable, keeping their values.
+
+- **It agrees with `check()`.** A field a description calls required is a field `check()` refuses a part without, and a place it names is a place the kind accepts. The editor mirrors the rules for feedback and the engine checks again on save, naming the place of a fault.
+- **A field left out of the description is kept.** The editor writes a part back with every field it does not draw as it found it.
+- **A kind that answers null is left out.** A part of it is shown without a form and kept whole.
+- **A required field with no starting value is the person's to fill.** Until it is, the draft cannot be saved and the editor says where.
+- **Where a block kind and a structural kind answer for one code, the structural kind is the description**, as it is for the parser.
+
+### Search what a menu can link to
+
+`Api\LinkSearchInterface::find()` asks every reference kind that implements `Api\Reference\ReferenceSearchInterface`, in the order they are registered, and passes over the rest. The engine's `cat` (categories enabled and in the store view's catalogue, by name) and `cms` (pages enabled and assigned to the store view, by title) kinds search; `url`, `none`, `root` and `tab` name nothing a person could look for and do not. A kind answers at most the limit it is given, and a page of the search says whether another follows without counting the catalogue.
+
+### Editing a draft
+
+`Api\Version\VersionEditingInterface::saveDraft()` takes the revision the caller read the draft at. The draft's row is locked inside one transaction, the revision is compared, and the tree is replaced with the revision raised by one, or `Exception\StaleDraftException` is thrown and nothing is stored. A caller that passes no revision (an import, a command) replaces the draft as it stands. A save stamps the menu's `updated_at` and `updated_by` and changes nothing a visitor sees: no menu is written, no stale mark is set, no cache tag is cleaned and no event is dispatched.
+
+`Api\DraftMenuInterface::menuOf()` writes the draft for a store view with the writer a publish uses and hands the result back in memory. `Api\Editing\CategoryGroupViewInterface` and `CategoryGroupConversionInterface` answer from the same rule that decides what a category group prints (`Model\Write\CategoryGroup`), which names the reason it leaves a subcategory out, so what a screen says is left out is what the storefront leaves out. Turning a group into links emits references to the categories and the titles and badges typed for them, never one store view's names, and only for a group standing in a column.
 
 ## Versioning
 
