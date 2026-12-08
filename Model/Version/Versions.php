@@ -12,7 +12,6 @@ namespace Hryvinskyi\MegaMenu\Model\Version;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuStampInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\Instant;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
@@ -29,7 +28,8 @@ use Magento\Framework\Exception\NoSuchEntityException;
 /**
  * Keeps a menu's draft and its campaigns
  *
- * A menu has exactly one draft, written with the menu: saving replaces its tree and never adds a second. A campaign
+ * A menu has exactly one draft, written with the menu: saving replaces its tree and never adds a second, and the
+ * save itself — the menu's turn, the revision the caller read and the write — is DraftSaving's. A campaign
  * runs from its start up to, not including, its end, so its end comes after its start, and both are instants the
  * calendar and the clock have; it is named the way a menu is named; its changes are stored as given once they read
  * back, and a change that no longer fits the regular menu is passed over when it is applied.
@@ -45,7 +45,7 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
      * @param DraftStoreInterface $drafts
      * @param CampaignStoreInterface $campaigns
      * @param MenuRepositoryInterface $menus
-     * @param MenuStampInterface $menuStore
+     * @param DraftSaving $draftSaving
      * @param TreeParserInterface $parser
      * @param TreeDiffInterface $diff
      * @param UtcClockInterface $clock
@@ -59,7 +59,7 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
         private readonly DraftStoreInterface $drafts,
         private readonly CampaignStoreInterface $campaigns,
         private readonly MenuRepositoryInterface $menus,
-        private readonly MenuStampInterface $menuStore,
+        private readonly DraftSaving $draftSaving,
         private readonly TreeParserInterface $parser,
         private readonly TreeDiffInterface $diff,
         private readonly UtcClockInterface $clock,
@@ -91,12 +91,13 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
     /**
      * @inheritDoc
      */
-    public function saveDraft(int $menuId, TreeInterface $tree, string $actor): VersionInterface
-    {
-        $this->drafts->replaceDraft($menuId, $this->parser->print($tree), $this->now(), $actor);
-        $this->menuStore->touch($menuId, $actor);
-
-        return $this->draftOf($menuId);
+    public function saveDraft(
+        int $menuId,
+        TreeInterface $tree,
+        string $actor,
+        ?int $revision = null
+    ): VersionInterface {
+        return $this->draftSaving->save($menuId, $tree, $actor, $revision);
     }
 
     /**

@@ -12,10 +12,10 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Version;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuStampInterface;
 use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Storage\Instant;
 use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
+use Hryvinskyi\MegaMenu\Model\Version\DraftSaving;
 use Hryvinskyi\MegaMenu\Model\Version\Versions;
 use Hryvinskyi\MegaMenu\Model\Version\CampaignStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
@@ -264,7 +264,7 @@ class VersionsTest extends TestCase
             $this->createStub(DraftStoreInterface::class),
             $campaigns,
             $this->createStub(MenuRepositoryInterface::class),
-            $this->createStub(MenuStampInterface::class),
+            $this->createStub(DraftSaving::class),
             F::parser(),
             F::diff(),
             $clock,

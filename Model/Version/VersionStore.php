@@ -40,6 +40,7 @@ class VersionStore implements
     private const SAVED_AT = 'saved_at';
     private const SAVED_BY = 'saved_by';
     private const NOTE = 'note';
+    private const REVISION = 'revision';
 
     /**
      * @param ResourceConnection $resource
@@ -88,11 +89,21 @@ class VersionStore implements
     /**
      * @inheritDoc
      */
-    public function replaceDraft(int $menuId, string $tree, string $savedAt, string $actor): void
-    {
+    public function replaceDraft(
+        int $menuId,
+        string $tree,
+        string $savedAt,
+        string $actor,
+        int $revision
+    ): void {
         $this->connection()->update(
             $this->table(),
-            [self::TREE => $tree, self::SAVED_AT => $savedAt, self::SAVED_BY => $actor],
+            [
+                self::TREE => $tree,
+                self::SAVED_AT => $savedAt,
+                self::SAVED_BY => $actor,
+                self::REVISION => $revision,
+            ],
             [self::MENU_ID . ' = ?' => $menuId, self::KIND . ' = ?' => VersionInterface::KIND_DRAFT]
         );
     }
@@ -291,7 +302,8 @@ class VersionStore implements
             $this->values->textOrNull($row, self::ENDS_AT),
             $this->values->text($row, self::SAVED_AT),
             $this->values->text($row, self::SAVED_BY),
-            $this->values->text($row, self::NOTE)
+            $this->values->text($row, self::NOTE),
+            $this->values->int($row, self::REVISION)
         );
     }
 

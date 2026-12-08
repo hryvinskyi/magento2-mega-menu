@@ -97,7 +97,8 @@ class WrittenMenuTest extends TestCase
             $menu->getId(),
             Menus::parser()->print($this->tree('Inner, renamed')),
             '2026-12-01 10:00:00',
-            'admin'
+            'admin',
+            Menus::versions()->draftOf($menu->getId())->getRevision() + 1
         );
         $this->cache(self::CACHED_BAR, $this->tags()->ofMenu($menu->getId()));
         $this->cache(self::CACHED_SUBMENUS, $this->tags()->ofSubmenus($menu->getId()));

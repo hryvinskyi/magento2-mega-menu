@@ -56,7 +56,8 @@
             "ends_at": true,
             "saved_at": true,
             "saved_by": true,
-            "note": true
+            "note": true,
+            "revision": true
         },
         "constraint": {
             "PRIMARY": true,

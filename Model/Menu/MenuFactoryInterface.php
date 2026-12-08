@@ -83,6 +83,7 @@ interface MenuFactoryInterface
      * @param string $savedAt
      * @param string $savedBy
      * @param string $note
+     * @param int $revision how many times its tree has been stored
      * @return VersionInterface
      */
     public function version(
@@ -98,6 +99,7 @@ interface MenuFactoryInterface
         ?string $endsAt,
         string $savedAt,
         string $savedBy,
-        string $note
+        string $note,
+        int $revision
     ): VersionInterface;
 }

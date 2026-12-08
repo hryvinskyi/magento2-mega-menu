@@ -19,6 +19,8 @@ use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 
 /**
  * Builds the module's menus, Designs and versions, as the generated factories do in the shop
+ *
+ * A version is built at its first revision unless a test says which, since most tests are about something else.
  */
 class MenuFactoryFake implements MenuFactoryInterface
 {
@@ -70,7 +72,8 @@ class MenuFactoryFake implements MenuFactoryInterface
         ?string $endsAt,
         string $savedAt,
         string $savedBy,
-        string $note
+        string $note,
+        int $revision = 1
     ): VersionInterface {
         return (new Version(TreeFixture::parser()))->withData(
             $id,
@@ -85,7 +88,8 @@ class MenuFactoryFake implements MenuFactoryInterface
             $endsAt,
             $savedAt,
             $savedBy,
-            $note
+            $note,
+            $revision
         );
     }
 }

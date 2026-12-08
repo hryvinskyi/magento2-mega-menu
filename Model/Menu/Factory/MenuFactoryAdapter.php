@@ -95,7 +95,8 @@ class MenuFactoryAdapter implements MenuFactoryInterface
         ?string $endsAt,
         string $savedAt,
         string $savedBy,
-        string $note
+        string $note,
+        int $revision
     ): VersionInterface {
         return $this->versions->create()->withData(
             $id,
@@ -110,7 +111,8 @@ class MenuFactoryAdapter implements MenuFactoryInterface
             $endsAt,
             $savedAt,
             $savedBy,
-            $note
+            $note,
+            $revision
         );
     }
 }

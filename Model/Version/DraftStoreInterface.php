@@ -39,13 +39,23 @@ interface DraftStoreInterface
     public function insertDraft(int $menuId, string $tree, string $savedAt, string $actor): int;
 
     /**
-     * Replace the tree of a menu's draft
+     * Replace the tree of a menu's draft, recording which time it has been stored
+     *
+     * Whoever replaces it reads the draft first and gives the count one higher than the one it holds, inside the
+     * turn that reading took, so a count is never given twice to two different trees.
      *
      * @param int $menuId
      * @param string $tree
      * @param string $savedAt
      * @param string $actor
+     * @param int $revision how many times its tree has been stored, this time counted
      * @return void
      */
-    public function replaceDraft(int $menuId, string $tree, string $savedAt, string $actor): void;
+    public function replaceDraft(
+        int $menuId,
+        string $tree,
+        string $savedAt,
+        string $actor,
+        int $revision
+    ): void;
 }

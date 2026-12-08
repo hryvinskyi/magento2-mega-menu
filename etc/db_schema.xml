@@ -93,6 +93,8 @@
         <column xsi:type="varchar" name="saved_by" nullable="false" length="255" default=""
                 comment="Who saved the version"/>
         <column xsi:type="text" name="note" nullable="true" comment="Note on the version"/>
+        <column xsi:type="int" name="revision" unsigned="true" nullable="false" identity="false" default="1"
+                comment="How many times the version tree was stored; a save of a draft names the one it read"/>
 
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="version_id"/>

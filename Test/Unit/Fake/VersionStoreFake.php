@@ -33,6 +33,13 @@ class VersionStoreFake implements
     public array $campaigns = [];
 
     /**
+     * The drafts replaced, in the order they were replaced
+     *
+     * @var list<array{menuId: int, tree: string, savedAt: string, actor: string, revision: int}>
+     */
+    public array $replacedDrafts = [];
+
+    /**
      * @param list<VersionInterface> $versions versions the table holds before the test
      */
     public function __construct(private readonly array $versions = [])
@@ -64,9 +71,20 @@ class VersionStoreFake implements
         throw new \LogicException('Not used by these tests.');
     }
 
-    public function replaceDraft(int $menuId, string $tree, string $savedAt, string $actor): void
-    {
-        throw new \LogicException('Not used by these tests.');
+    public function replaceDraft(
+        int $menuId,
+        string $tree,
+        string $savedAt,
+        string $actor,
+        int $revision
+    ): void {
+        $this->replacedDrafts[] = [
+            'menuId' => $menuId,
+            'tree' => $tree,
+            'savedAt' => $savedAt,
+            'actor' => $actor,
+            'revision' => $revision,
+        ];
     }
 
     public function insertRegular(

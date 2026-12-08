@@ -89,6 +89,11 @@ class Version implements VersionInterface
     private string $note = '';
 
     /**
+     * @var int
+     */
+    private int $revision = 1;
+
+    /**
      * @var TreeInterface|null
      */
     private ?TreeInterface $tree = null;
@@ -121,6 +126,7 @@ class Version implements VersionInterface
      * @param string $savedAt
      * @param string $savedBy
      * @param string $note
+     * @param int $revision how many times its tree has been stored
      * @return self
      */
     public function withData(
@@ -136,7 +142,8 @@ class Version implements VersionInterface
         ?string $endsAt,
         string $savedAt,
         string $savedBy,
-        string $note
+        string $note,
+        int $revision
     ): self {
         $copy = clone $this;
         $copy->id = $id;
@@ -152,6 +159,7 @@ class Version implements VersionInterface
         $copy->savedAt = $savedAt;
         $copy->savedBy = $savedBy;
         $copy->note = $note;
+        $copy->revision = $revision;
         $copy->tree = null;
         $copy->changes = null;
 
@@ -188,6 +196,14 @@ class Version implements VersionInterface
     public function getNumber(): ?int
     {
         return $this->number;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRevision(): int
+    {
+        return $this->revision;
     }
 
     /**
