@@ -488,6 +488,9 @@
                 type="Hryvinskyi\MegaMenu\Model\Write\PairLock"/>
     <preference for="Hryvinskyi\MegaMenuApi\Api\DraftBarInterface"
                 type="Hryvinskyi\MegaMenu\Model\Write\DraftBar"/>
+    <!-- A draft written whole, for a screen that shows one menu; it stores nothing and purges nothing -->
+    <preference for="Hryvinskyi\MegaMenuApi\Api\DraftMenuInterface"
+                type="Hryvinskyi\MegaMenu\Model\Write\DraftMenu"/>
     <preference for="Hryvinskyi\MegaMenuApi\Api\WrittenMenuProviderInterface"
                 type="Hryvinskyi\MegaMenu\Model\Written\WrittenMenuProvider"/>
     <preference for="Hryvinskyi\MegaMenuApi\Api\WrittenMenuLookupInterface"
