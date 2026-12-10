@@ -474,6 +474,8 @@
 
     <preference for="Hryvinskyi\MegaMenuApi\Api\PublishingInterface"
                 type="Hryvinskyi\MegaMenu\Model\Version\Publishing"/>
+    <preference for="Hryvinskyi\MegaMenuApi\Api\PublishingOutlookInterface"
+                type="Hryvinskyi\MegaMenu\Model\Version\PublishingOutlook"/>
     <preference for="Hryvinskyi\MegaMenuApi\Api\ScheduleInterface"
                 type="Hryvinskyi\MegaMenu\Model\Schedule\Schedule"/>
     <preference for="Hryvinskyi\MegaMenu\Model\Schedule\SwitchFactoryInterface"
