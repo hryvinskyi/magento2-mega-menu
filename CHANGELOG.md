@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every phrase in the dictionaries of all 26 locales. The new rows are machine-translated.
 - Record store-local click totals for links in a current written menu, with version and device information.
 - Record how often each submenu of the bar was opened and followed by a click inside it, in table
   `hryvinskyi_mega_menu_open`, with the days, versions, device classes and retention of the clicks.

@@ -446,4 +446,4 @@ Run from the Magento root.
 
 ## Translations
 
-The module includes 26 locale dictionaries. English, Ukrainian and German cover the current wording. Other locales fall back to English for phrases missing from the older dictionaries. Have native readers check the translations before distribution. Override a phrase in a theme or a language pack.
+The wording ships in `en_US` and 25 more locales: the official languages of the European Union, Norwegian Bokmål and Ukrainian. Every dictionary covers every phrase. The translations are machine-made and no native speaker has read them. Override a phrase in a theme or a language pack.
