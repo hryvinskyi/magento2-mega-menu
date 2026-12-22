@@ -18,9 +18,9 @@ use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\Website;
 
 /**
- * The products a category's page lists in a store view, as a select of their IDs (`product_id`) to join
+ * The products the pages of some categories list in a store view, as a select of their IDs (`product_id`) to join
  *
- * They are what the store view's category index holds for the category with a visibility in the catalogue; that
+ * They are what the store view's category index holds for the categories with a visibility in the catalogue; that
  * index already holds only enabled products of the store view's website and, for an anchor category, those of the
  * categories below it. Asked for products in stock only, it keeps those the platform's own stock join marks as
  * salable for the website, the join an inventory implementation that keeps the stock elsewhere adapts. That join
@@ -51,21 +51,22 @@ class ListedProducts
     }
 
     /**
-     * A select of the IDs of the products the category's page lists, one row each
+     * A select of the IDs of the products the categories' pages list, one row each
      *
      * @param int $storeId
-     * @param int $categoryId
+     * @param non-empty-list<int> $categoryIds
      * @param bool $inStockOnly keep only the products in stock in the store view's website
      * @return Select
      */
-    public function select(int $storeId, int $categoryId, bool $inStockOnly): Select
+    public function select(int $storeId, array $categoryIds, bool $inStockOnly): Select
     {
         $connection = $this->resource->getConnection();
         $listed = $connection->select()
             ->from(['listing' => $this->indexTables->getMainTable($storeId)], ['product_id'])
             ->where('listing.store_id = ?', $storeId)
-            ->where('listing.category_id = ?', $categoryId)
-            ->where('listing.visibility IN (?)', self::CATALOGUE_VISIBILITIES);
+            ->where('listing.category_id IN (?)', $categoryIds)
+            ->where('listing.visibility IN (?)', self::CATALOGUE_VISIBILITIES)
+            ->distinct();
         if (!$inStockOnly) {
             return $listed;
         }

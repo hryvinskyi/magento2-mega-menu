@@ -9,17 +9,16 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Version;
 
-use Hryvinskyi\Clock\Api\UtcClockInterface;
-use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
 use Hryvinskyi\MegaMenu\Model\Storage\Instant;
-use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ChangeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\MenuRefusedException;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
-use Hryvinskyi\MegaMenuApi\Api\TreeDiffInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\StaleDraftException;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\CampaignChangesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\MenuVersionsInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Magento\Framework\Exception\InputException;
@@ -31,42 +30,34 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * A menu has exactly one draft, written with the menu: saving replaces its tree and never adds a second, and the
  * save itself — the menu's turn, the revision the caller read and the write — is DraftSaving's. A campaign
  * runs from its start up to, not including, its end, so its end comes after its start, and both are instants the
- * calendar and the clock have; it is named the way a menu is named; its changes are stored as given once they read
- * back, and a change that no longer fits the regular menu is passed over when it is applied.
- *
- * A campaign saved or deleted on a live menu changes which version is live at an instant now or ahead, so the change
- * is announced the way a publish is: the written menus of the store views it serves are written again and the next
- * instant at which they change is worked out again.
+ * calendar and the clock have; a campaign without dates has neither, and never runs until it is given them. It is
+ * named the way a menu is named; storing it, against the revision the caller read, is CampaignWrites'.
  */
 class Versions implements MenuVersionsInterface, VersionEditingInterface
 {
     /**
      * @param VersionLookupInterface $lookup
      * @param DraftStoreInterface $drafts
-     * @param CampaignStoreInterface $campaigns
-     * @param MenuRepositoryInterface $menus
+     * @param CampaignWrites $campaigns
      * @param DraftSaving $draftSaving
-     * @param TreeParserInterface $parser
-     * @param TreeDiffInterface $diff
-     * @param UtcClockInterface $clock
+     * @param UnpublishedChanges $unpublished
      * @param CurrentRegular $current
      * @param MenuName $names What a name must be
      * @param Instant $instants What an instant must be
-     * @param LiveChanges $changes
+     * @param TreeParserInterface $parser
+     * @param CampaignChangesInterface $campaignChanges
      */
     public function __construct(
         private readonly VersionLookupInterface $lookup,
         private readonly DraftStoreInterface $drafts,
-        private readonly CampaignStoreInterface $campaigns,
-        private readonly MenuRepositoryInterface $menus,
+        private readonly CampaignWrites $campaigns,
         private readonly DraftSaving $draftSaving,
-        private readonly TreeParserInterface $parser,
-        private readonly TreeDiffInterface $diff,
-        private readonly UtcClockInterface $clock,
+        private readonly UnpublishedChanges $unpublished,
         private readonly CurrentRegular $current,
         private readonly MenuName $names,
         private readonly Instant $instants,
-        private readonly LiveChanges $changes
+        private readonly TreeParserInterface $parser,
+        private readonly CampaignChangesInterface $campaignChanges
     ) {
     }
 
@@ -93,11 +84,11 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
      */
     public function saveDraft(
         int $menuId,
-        TreeInterface $tree,
+        DraftContentInterface $draft,
         string $actor,
         ?int $revision = null
     ): VersionInterface {
-        return $this->draftSaving->save($menuId, $tree, $actor, $revision);
+        return $this->draftSaving->save($menuId, $draft, $actor, $revision);
     }
 
     /**
@@ -105,13 +96,91 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
      */
     public function unpublishedChanges(int $menuId): int
     {
-        $regular = $this->current->of($menuId)?->getTree();
-        $draft = $this->draftOf($menuId)->getTree();
-        if ($regular === null || $draft === null) {
-            return 0;
+        return $this->unpublished->of($menuId) ?? 0;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function regularInEffect(int $menuId): ?VersionInterface
+    {
+        return $this->current->of($menuId);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function campaignBaseKey(VersionInterface $base): string
+    {
+        return hash('sha256', implode(':', [
+            $base->getMenuId(),
+            $base->getId(),
+            $base->getRevision(),
+            $this->parser->print($this->baseTree($base)),
+        ]));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function saveCampaignTree(
+        int $menuId,
+        string $name,
+        TreeInterface $tree,
+        string $baseKey,
+        ?string $startsAt,
+        ?string $endsAt,
+        string $actor,
+        ?int $versionId,
+        ?int $revision,
+        ?string $note = null
+    ): VersionInterface {
+        $this->checkPeriod($startsAt, $endsAt);
+
+        return $this->campaigns->saveFromTree(
+            $menuId,
+            $versionId,
+            $this->checkedName($name),
+            fn (): array => $this->changesFromBase($menuId, $baseKey, $tree),
+            $startsAt,
+            $endsAt,
+            $actor,
+            $revision,
+            $note
+        );
+    }
+
+    /**
+     * Measure the edited tree against the version in effect after the menu was locked.
+     *
+     * @param int $menuId
+     * @param string $baseKey
+     * @param TreeInterface $edited
+     * @return list<ChangeInterface>
+     * @throws StaleDraftException
+     * @throws NoSuchEntityException
+     */
+    private function changesFromBase(int $menuId, string $baseKey, TreeInterface $edited): array
+    {
+        $base = $this->regularInEffect($menuId) ?? $this->draftOf($menuId);
+        if ($this->campaignBaseKey($base) !== $baseKey) {
+            throw new StaleDraftException(__('The campaign base of menu %1 has changed since it was read.', $menuId));
         }
 
-        return $this->diff->between($regular, $draft)->count();
+        return $this->campaignChanges->between($this->baseTree($base), $edited);
+    }
+
+    /**
+     * The tree shared by the fingerprint and the comparison.
+     *
+     * @param VersionInterface $base
+     * @return TreeInterface
+     * @throws NoSuchEntityException
+     */
+    private function baseTree(VersionInterface $base): TreeInterface
+    {
+        return $base->getTree()
+            ?? throw new NoSuchEntityException(__('No version of a menu has the id %1.', $base->getId()));
     }
 
     /**
@@ -121,26 +190,19 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
         int $menuId,
         string $name,
         array $changes,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $actor,
-        ?int $versionId = null
+        ?int $versionId = null,
+        ?int $revision = null,
+        ?string $note = null
     ): VersionInterface {
         $this->checkPeriod($startsAt, $endsAt);
         $name = $this->checkedName($name);
-        $stored = $this->parser->printChanges($changes);
-        $this->parser->parseChanges($stored);
-        $this->menus->get($menuId);
-        $now = $this->now();
-        if ($versionId === null) {
-            $versionId = $this->campaigns->insertCampaign($menuId, $name, $stored, $startsAt, $endsAt, $now, $actor);
-        } else {
-            $this->campaignOf($menuId, $versionId);
-            $this->campaigns->updateCampaign($versionId, $name, $stored, $startsAt, $endsAt, $now, $actor);
-        }
-        $this->announceOfLive($menuId);
 
-        return $this->get($versionId);
+        return $this->get(
+            $this->campaigns->save($menuId, $versionId, $name, $changes, $startsAt, $endsAt, $actor, $revision, $note)
+        );
     }
 
     /**
@@ -148,11 +210,7 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
      */
     public function deleteCampaign(int $versionId): void
     {
-        $menuId = $this->lookup->find($versionId)?->getMenuId();
-        $this->campaigns->deleteCampaign($versionId);
-        if ($menuId !== null) {
-            $this->announceOfLive($menuId);
-        }
+        $this->campaigns->delete($versionId);
     }
 
     /**
@@ -164,15 +222,21 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
     }
 
     /**
-     * Refuse a period that is not two instants the calendar and the clock have, the end after the start
+     * Refuse a period that is not two instants the calendar and the clock have, the end after the start, or none
      *
-     * @param string $startsAt
-     * @param string $endsAt
+     * @param string|null $startsAt
+     * @param string|null $endsAt
      * @return void
      * @throws InputException
      */
-    private function checkPeriod(string $startsAt, string $endsAt): void
+    private function checkPeriod(?string $startsAt, ?string $endsAt): void
     {
+        if ($startsAt === null && $endsAt === null) {
+            return;
+        }
+        if ($startsAt === null || $endsAt === null) {
+            throw new InputException(__('A campaign has a start and an end, or neither.'));
+        }
         if (!$this->instants->isInstant($startsAt) || !$this->instants->isInstant($endsAt)) {
             throw new InputException(__(
                 'A campaign starts and ends at an instant of the calendar written as "%1".',
@@ -204,51 +268,5 @@ class Versions implements MenuVersionsInterface, VersionEditingInterface
                 $refusal
             );
         }
-    }
-
-    /**
-     * Tell the shop that what is live of a menu may have changed, for a menu that is live
-     *
-     * Saving or deleting a campaign changes which version is live at instants that may be now or ahead, so the store
-     * views the menu serves are written again the way they are after a publish: the written menus follow what is
-     * live, and the next instant at which they change is worked out again. A menu that is not live shows nowhere.
-     *
-     * @param int $menuId
-     * @return void
-     */
-    private function announceOfLive(int $menuId): void
-    {
-        if ($this->current->isLive($menuId)) {
-            $this->changes->announce($menuId, MenuWritingInterface::SWITCHED, []);
-        }
-    }
-
-    /**
-     * Refuse a version that is not a campaign of the menu
-     *
-     * @param int $menuId
-     * @param int $versionId
-     * @return void
-     * @throws NoSuchEntityException
-     */
-    private function campaignOf(int $menuId, int $versionId): void
-    {
-        $version = $this->lookup->find($versionId);
-        if ($version === null
-            || $version->getMenuId() !== $menuId
-            || $version->getKind() !== VersionInterface::KIND_CAMPAIGN
-        ) {
-            throw new NoSuchEntityException(__('The menu %1 has no campaign with the id %2.', $menuId, $versionId));
-        }
-    }
-
-    /**
-     * The current instant in UTC, as the tables keep it
-     *
-     * @return string
-     */
-    private function now(): string
-    {
-        return $this->clock->now()->format(Instant::FORMAT);
     }
 }

@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Stale\Settings;
 
 /**
- * What the written menus do when a section of the configuration was saved
+ * What the module does when a section of the configuration was saved
  */
 interface SettingsSavedInterface
 {

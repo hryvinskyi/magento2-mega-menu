@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Schedule;
 
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Schedule\Schedule;
 use Hryvinskyi\MegaMenu\Model\Schedule\Switches;
@@ -78,7 +77,6 @@ class UpcomingSwitchesTest extends TestCase
             'Menu ' . $id,
             MenuInterface::PLACE_HEADER,
             [1],
-            (new MenuDesignReader($factory))->defaults(),
             '2026-11-01 00:00:00',
             'admin'
         );

@@ -30,6 +30,7 @@ use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
 use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\DraftContentFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\StoreViewsFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
@@ -174,18 +175,21 @@ class MenuRefusalsTest extends TestCase
         $clock = $this->createStub(UtcClockInterface::class);
         $clock->method('now')->willReturn(new \DateTimeImmutable('2026-12-04 10:00:00', new \DateTimeZone('UTC')));
         $parser = TreeFixture::parser();
+        $copies = new CopiedTree(
+            $drafts,
+            new CurrentRegular($regulars, new LiveVersionRule(), $clock),
+            new DraftContentFactoryFake()
+        );
 
         return new CreateMenu(
             new MenuName(),
             new MenuPlacement(new StoreViewsFake('default', 1, 'en_US', [1])),
             new MenuSeeds([
                 'catalogue' => new CatalogueSeed($parser),
-                'copy' => new CopySeed(
-                    new CopiedTree($drafts, new CurrentRegular($regulars, new LiveVersionRule(), $clock))
-                ),
+                'copy' => new CopySeed($copies),
                 'empty' => new EmptySeed($parser),
             ]),
-            new StartingDesign($menus, new MenuDesignReader(new MenuFactoryFake())),
+            new StartingDesign($copies, new MenuDesignReader(new MenuFactoryFake())),
             new MenuCode(),
             $store,
             $menus

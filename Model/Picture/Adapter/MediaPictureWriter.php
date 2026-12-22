@@ -55,6 +55,7 @@ class MediaPictureWriter implements PictureWriterInterface
      * @param PictureFactoryInterface $written
      * @param LoggerInterface $logger
      * @param MenuLogInterface $log
+     * @param MediaFolder $folder
      */
     public function __construct(
         private readonly Filesystem $filesystem,
@@ -63,7 +64,8 @@ class MediaPictureWriter implements PictureWriterInterface
         private readonly StoreAddressInterface $addresses,
         private readonly PictureFactoryInterface $written,
         private readonly LoggerInterface $logger,
-        private readonly MenuLogInterface $log
+        private readonly MenuLogInterface $log,
+        private readonly MediaFolder $folder
     ) {
     }
 
@@ -78,7 +80,7 @@ class MediaPictureWriter implements PictureWriterInterface
         string $alt
     ): ?WrittenPictureInterface {
         $media = $this->filesystem->getDirectoryWrite(DirectoryList::MEDIA);
-        if ($width < 1 || $height < 1 || !$this->staysInside($media, $mediaFile)) {
+        if ($width < 1 || $height < 1 || !$this->folder->holds($media, $mediaFile)) {
             $this->noPicture('A menu picture was not made: its source is refused or is not there.', $mediaFile);
 
             return null;
@@ -175,30 +177,6 @@ class MediaPictureWriter implements PictureWriterInterface
     private function noPicture(string $what, string $source): void
     {
         $this->log->record($what, ['source' => $source]);
-    }
-
-    /**
-     * Whether a path names a file inside the media folder, read as written and again once resolved
-     *
-     * @param WriteInterface $media
-     * @param string $path
-     * @return bool
-     */
-    private function staysInside(WriteInterface $media, string $path): bool
-    {
-        if ($path === ''
-            || str_starts_with($path, '/')
-            || str_contains($path, '..')
-            || str_contains($path, '\\')
-            || preg_match('/[\x00-\x1f]/', $path) === 1
-        ) {
-            return false;
-        }
-        $driver = $media->getDriver();
-        $root = $driver->getRealPath($media->getAbsolutePath());
-        $resolved = $driver->getRealPath($media->getAbsolutePath($path));
-
-        return is_string($root) && is_string($resolved) && str_starts_with($resolved, rtrim($root, '/') . '/');
     }
 
     /**

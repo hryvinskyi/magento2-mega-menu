@@ -89,13 +89,15 @@ class LiveVersionRule
     }
 
     /**
-     * Whether a version is a campaign that runs at an instant
+     * Whether a version is a campaign that runs at an instant: from its start up to, not including, its end
+     *
+     * A campaign without dates runs at no instant.
      *
      * @param VersionInterface $version
      * @param string $instant
      * @return bool
      */
-    private function runs(VersionInterface $version, string $instant): bool
+    public function runs(VersionInterface $version, string $instant): bool
     {
         $startsAt = $version->getStartsAt();
         $endsAt = $version->getEndsAt();

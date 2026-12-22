@@ -120,7 +120,8 @@ class TabsWriter implements SubmenuWriterInterface
             $context->getStoreId(),
             $context->getStoreCode(),
             $context->getWebsiteId(),
-            $category->getId()
+            $category->getId(),
+            $context->keepsEmptyParts()
         );
 
         return $this->writtenTabs->tab(

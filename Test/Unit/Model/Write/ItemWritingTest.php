@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Write;
 
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\BlockKindFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\ReferenceKindsFixture;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WriteFixture as F;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WrittenFactoryFake;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
@@ -81,6 +82,18 @@ class ItemWritingTest extends TestCase
                 null,
                 ['Last season', F::url(13)],
             ],
+            'a page that is switched off, left out until it is back' => [
+                true,
+                ['k' => 'cms', 'id' => 'fair'],
+                null,
+                null,
+            ],
+            'a page that is switched off, shown: its title and the address it would have' => [
+                false,
+                ['k' => 'cms', 'id' => 'fair'],
+                null,
+                ['Summer fair', ReferenceKindsFixture::BASE . 'fair'],
+            ],
             'a page the store view does not have, shown: the typed title without a link' => [
                 false,
                 ['k' => 'cms', 'id' => 'imprint'],
@@ -108,7 +121,7 @@ class ItemWritingTest extends TestCase
         ?array $typed,
         ?array $written
     ): void {
-        $shop = (new F())->category(13, F::ROOT, 'Last season', false);
+        $shop = (new F())->category(13, F::ROOT, 'Last season', false)->page('fair', 'Summer fair', false);
         $shop->config->leavesOutUnavailable = $leaveOut;
         $item = ['id' => 'i_x', 'k' => 'item', 'link' => $link] + ($typed === null ? [] : ['t' => $typed]);
 

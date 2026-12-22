@@ -18,8 +18,8 @@ use Magento\Framework\Exception\NoSuchEntityException;
 /**
  * The whole menu of a menu's draft, written for a store view
  *
- * The same write a published menu goes through, over the draft's tree instead of the live one, and the result is
- * handed back rather than stored: no written row, no stale mark and no cached page thrown away.
+ * The same write a published menu goes through, over the draft's tree and Design instead of the live ones, and the
+ * result is handed back rather than stored: no written row, no stale mark and no cached page thrown away.
  */
 class DraftMenu implements DraftMenuInterface
 {
@@ -40,10 +40,37 @@ class DraftMenu implements DraftMenuInterface
      */
     public function menuOf(int $menuId, int $storeId): WrittenMenuInterface
     {
-        $menu = $this->menus->get($menuId);
-        $draft = $this->versions->draftOf($menuId)?->getTree()
-            ?? throw new NoSuchEntityException(__('No menu has the id %1.', $menuId));
+        return $this->written($menuId, $storeId, false);
+    }
 
-        return $this->builder->build($menu, $draft, $storeId);
+    /**
+     * @inheritDoc
+     */
+    public function editedMenuOf(int $menuId, int $storeId): WrittenMenuInterface
+    {
+        return $this->written($menuId, $storeId, true);
+    }
+
+    /**
+     * The menu of the draft, with or without the parts that show nothing
+     *
+     * @param int $menuId
+     * @param int $storeId
+     * @param bool $emptyParts
+     * @return WrittenMenuInterface
+     * @throws NoSuchEntityException
+     * @throws \JsonException
+     */
+    private function written(int $menuId, int $storeId, bool $emptyParts): WrittenMenuInterface
+    {
+        $menu = $this->menus->get($menuId);
+        $draft = $this->versions->draftOf($menuId)
+            ?? throw new NoSuchEntityException(__('No menu has the id %1.', $menuId));
+        $tree = $draft->getTree()
+            ?? throw new \LogicException(sprintf('The draft of menu %d holds no tree.', $menuId));
+        $design = $draft->getDesign()
+            ?? throw new \LogicException(sprintf('The draft of menu %d holds no Design.', $menuId));
+
+        return $this->builder->build($menu, $tree, $design, $storeId, $emptyParts);
     }
 }

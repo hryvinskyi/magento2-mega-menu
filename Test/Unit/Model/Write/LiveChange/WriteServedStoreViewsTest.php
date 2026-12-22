@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Write\LiveChange;
 
 use Hryvinskyi\MegaMenu\Model\Cache\MenuCacheTags;
 use Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews;
+use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\LoggerFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuWritingFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\StaleMarksFake;
@@ -61,6 +62,23 @@ class WriteServedStoreViewsTest extends TestCase
             ],
             [$writing->writes, $marks->marks]
         );
+    }
+
+    public function testAPlanChangedOnALiveMenuIsWrittenForAReasonOfItsOwnSoItIsNotTakenForASwitch(): void
+    {
+        $writing = new MenuWritingFake();
+
+        (new WriteServedStoreViews(
+            $this->menus(),
+            new WrittenStoreFake(),
+            new MenuCacheTags(),
+            $writing,
+            new LoggerFake(),
+            new StaleMarksFake(),
+            MenuWritingInterface::PLANNED
+        ))->react(7, MenuWritingInterface::SWITCHED, []);
+
+        self::assertSame(['planned'], array_column($writing->writes, 'reason'));
     }
 
     public function testAStoreViewWhoseWriteFailsIsLoggedAndMarkedForTheNextPassAndTheOthersAreStillWritten(): void

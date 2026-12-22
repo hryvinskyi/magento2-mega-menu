@@ -44,6 +44,17 @@ class LeftOutCategories
     }
 
     /**
+     * Whether the catalogue allows a group to include the category
+     *
+     * @param CategoryFactInterface $category
+     * @return bool
+     */
+    public function isIncluded(CategoryFactInterface $category): bool
+    {
+        return $category->isInMenu() || !$this->config->respectsIncludeInMenu();
+    }
+
+    /**
      * The rule that leaves a category out of a group
      *
      * @param ValuesInterface $group the group's fields
@@ -58,7 +69,7 @@ class LeftOutCategories
         ?ValuesInterface $override,
         WriteContextInterface $context
     ): ?LeftOutReason {
-        if ($this->config->respectsIncludeInMenu() && !$category->isInMenu()) {
+        if (!$this->isIncluded($category)) {
             return LeftOutReason::NotInMenus;
         }
         if ($group->flag('hideEmpty') && $this->empty->isEmpty($context->getStoreId(), $category->getId())) {

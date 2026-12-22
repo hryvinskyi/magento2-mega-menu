@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Write;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrderInterface;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryOrders;
@@ -18,6 +19,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
 
 /**
  * The fields of a category group, whether it stands among links or in a column as a block
@@ -36,7 +38,7 @@ class CategoryGroupFields
      *
      * Both the kind that stands among the items and the kind of block read it, so the two are drawn alike.
      */
-    public const ICON = 'category';
+    public const ICON = 'sync';
 
     /**
      * The fields a group takes, in the order they are written
@@ -44,6 +46,11 @@ class CategoryGroupFields
     public const FIELDS = [
         't', 'root', 'rest', 'depth', 'sort', 'hideEmpty', 'viewAll', 'show', 'count', 'max', 'ov', 'cond', 'hide',
     ];
+
+    /**
+     * What a new group is set to wherever it stands: a category with nothing to buy is left out
+     */
+    public const STARTING_CHOICES = ['hideEmpty' => true];
 
     private const OVERRIDES = 'ov';
     private const OVERRIDE_CATEGORY = 'cat';
@@ -64,17 +71,47 @@ class CategoryGroupFields
      * @param CategoryOrders $orders
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param CommonFields $common
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
         private readonly CategoryOrders $orders,
         private readonly FieldDescriptionFactoryInterface $descriptions,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design
     ) {
     }
 
     /**
+     * Describe the fields of a group's own design: an entry's among links, a block's in a column
+     *
+     * Two fields share the name of each value both take, each shown where the group stands.
+     *
+     * @return list<FieldDescriptionInterface>
+     */
+    public function describeDesign(): array
+    {
+        return [
+            ...$this->design->ofEntry([Place::TopLevel, Place::Dropdown]),
+            ...$this->design->ofBlock(true, true, [Place::Column]),
+        ];
+    }
+
+    /**
+     * Get what a new group in a column is set to, its heading among it; the category is the caller's to give
+     *
+     * @return array{t: array<string,string>, hideEmpty: bool}
+     */
+    public function startingBlock(): array
+    {
+        return ['t' => ['*' => (string)__('Categories')]] + self::STARTING_CHOICES;
+    }
+
+    /**
      * Describe the fields of a category group to a screen that edits one
+     *
+     * Among links the group gives way to its categories, so only a group in a column has a heading.
+     * Nothing stands in for a heading left empty: such a group prints none.
      *
      * @return list<FieldDescriptionInterface> In the order a group is written in
      */
@@ -85,7 +122,12 @@ class CategoryGroupFields
         $inRecord = '';
 
         return [
-            $this->descriptions->titles('t', (string)__('Heading'), $categories),
+            $this->descriptions->titles(
+                't',
+                (string)__('Heading'),
+                $categories,
+                $this->descriptions->condition([Place::Column])
+            ),
             $this->descriptions->reference('root', (string)__('Category'), $categories, self::ROOTS, true),
             $this->descriptions->flag(
                 'rest',

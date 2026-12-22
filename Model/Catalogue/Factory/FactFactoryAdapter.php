@@ -63,9 +63,14 @@ class FactFactoryAdapter implements FactFactoryInterface
     /**
      * @inheritDoc
      */
-    public function page(string $identifier, string $title, string $url): PageFactInterface
+    public function page(string $identifier, string $title, string $url, bool $active): PageFactInterface
     {
-        return $this->pages->create(['identifier' => $identifier, 'title' => $title, 'url' => $url]);
+        return $this->pages->create([
+            'identifier' => $identifier,
+            'title' => $title,
+            'url' => $url,
+            'active' => $active,
+        ]);
     }
 
     /**

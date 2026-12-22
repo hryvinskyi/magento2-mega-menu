@@ -14,8 +14,8 @@ use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 
 /**
- * Hands a saved section of the configuration, with its scope and the paths that changed, to the written menus'
- * reaction to it
+ * Hands a saved section of the configuration, with its scope and the paths that changed, to one of the module's
+ * reactions to it
  */
 class FollowSettingsSaved implements ObserverInterface
 {

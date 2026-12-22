@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Written;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
 
@@ -52,6 +53,11 @@ class WrittenColumn implements WrittenColumnInterface
     private array $blocks = [];
 
     /**
+     * @var WrittenDesignInterface|null
+     */
+    private ?WrittenDesignInterface $design = null;
+
+    /**
      * A copy holding these values
      *
      * @param string $key
@@ -60,6 +66,7 @@ class WrittenColumn implements WrittenColumnInterface
      * @param array<string,array<string,int>> $widths breakpoint set → breakpoint → width
      * @param array<string,list<string>> $hidden breakpoint set → breakpoints it is not shown on
      * @param list<WrittenBlockInterface> $blocks
+     * @param WrittenDesignInterface|null $design
      * @return self
      */
     public function withData(
@@ -68,7 +75,8 @@ class WrittenColumn implements WrittenColumnInterface
         int $width,
         array $widths,
         array $hidden,
-        array $blocks
+        array $blocks,
+        ?WrittenDesignInterface $design
     ): self {
         $copy = clone $this;
         $copy->key = $key;
@@ -77,6 +85,7 @@ class WrittenColumn implements WrittenColumnInterface
         $copy->widths = $widths;
         $copy->hidden = $hidden;
         $copy->blocks = $blocks;
+        $copy->design = $design;
 
         return $copy;
     }
@@ -127,5 +136,13 @@ class WrittenColumn implements WrittenColumnInterface
     public function getBlocks(): array
     {
         return $this->blocks;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getDesign(): ?WrittenDesignInterface
+    {
+        return $this->design;
     }
 }

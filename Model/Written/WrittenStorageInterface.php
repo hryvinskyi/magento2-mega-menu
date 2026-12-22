@@ -15,6 +15,8 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
  * Keeps the written menu of a menu and store view: stores it, records a write that changed nothing, removes it
  *
  * One query per call. Instants are in UTC.
+ *
+ * @phpstan-type Source array{regular:int,effective:int,revision:int}
  */
 interface WrittenStorageInterface
 {
@@ -28,6 +30,7 @@ interface WrittenStorageInterface
      * @param list<string> $ruleDates `Y-m-d`, the days on which a display rule changes its answer
      * @param string|null $nextChangeAt UTC `Y-m-d H:i:s`; null when nothing is scheduled to change
      * @param string $writtenAt UTC `Y-m-d H:i:s`
+     * @param Source $source Regular ID, winning ID and the winner's save revision
      * @return void
      */
     public function save(
@@ -35,19 +38,20 @@ interface WrittenStorageInterface
         string $document,
         array $ruleDates,
         ?string $nextChangeAt,
-        string $writtenAt
+        string $writtenAt,
+        array $source
     ): void;
 
     /**
      * Record that a written menu was written again and came out as it was
      *
-     * @param int $menuId
-     * @param int $storeId
+     * @param WrittenHeadInterface $head
      * @param string|null $nextChangeAt UTC `Y-m-d H:i:s`; null when nothing is scheduled to change
      * @param string $writtenAt UTC `Y-m-d H:i:s`
+     * @param Source $source
      * @return void
      */
-    public function touch(int $menuId, int $storeId, ?string $nextChangeAt, string $writtenAt): void;
+    public function touch(WrittenHeadInterface $head, ?string $nextChangeAt, string $writtenAt, array $source): void;
 
     /**
      * Remove the written menu of a menu and store view

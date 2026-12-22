@@ -9,10 +9,12 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Catalogue;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FilterValueInterface;
+
 /**
  * One value of a filterable attribute that products listed in a category have
  */
-interface AttributeValueFactInterface
+interface AttributeValueFactInterface extends FilterValueInterface
 {
     /**
      * Get the option's ID
@@ -20,20 +22,6 @@ interface AttributeValueFactInterface
      * @return int
      */
     public function getOptionId(): int;
-
-    /**
-     * Get the option's label in the store view
-     *
-     * @return string
-     */
-    public function getLabel(): string;
-
-    /**
-     * Get how many listed products have the value
-     *
-     * @return int
-     */
-    public function getCount(): int;
 
     /**
      * Get the option's swatch

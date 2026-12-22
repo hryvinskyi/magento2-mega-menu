@@ -46,4 +46,84 @@ class FieldGroups
     {
         return (string)__('Display');
     }
+
+    /**
+     * Where a part's own colours stand
+     *
+     * @return string
+     */
+    public function colours(): string
+    {
+        return (string)__('Colours');
+    }
+
+    /**
+     * Where the size, weight and letters of a part's own text stand
+     *
+     * @return string
+     */
+    public function typography(): string
+    {
+        return (string)__('Typography');
+    }
+
+    /**
+     * Where a part's own spacing and corners stand
+     *
+     * @return string
+     */
+    public function spacingAndShape(): string
+    {
+        return (string)__('Spacing and shape');
+    }
+
+    /**
+     * Where what an item shows beside its title stands
+     *
+     * @return string
+     */
+    public function iconOrPicture(): string
+    {
+        return (string)__('Icon or picture');
+    }
+
+    /**
+     * Where the own design of the panel an item opens stands
+     *
+     * @return string
+     */
+    public function itsPanel(): string
+    {
+        return (string)__('Its panel');
+    }
+
+    /**
+     * Where the own design of a block's heading stands
+     *
+     * @return string
+     */
+    public function heading(): string
+    {
+        return (string)__('Heading');
+    }
+
+    /**
+     * Where the own design of a block's links stands
+     *
+     * @return string
+     */
+    public function links(): string
+    {
+        return (string)__('Links');
+    }
+
+    /**
+     * Where the own design of a block's box stands
+     *
+     * @return string
+     */
+    public function box(): string
+    {
+        return (string)__('Box');
+    }
 }

@@ -81,6 +81,46 @@ class SubmenuTest extends TestCase
             => $block->getKey(), $column->getBlocks()));
     }
 
+    public function testAPersonEditingTheMenuIsShownTheColumnsWithNoBlockYetAndTheBlocksWithNothingToShow(): void
+    {
+        $columns = [
+            ['id' => 'c_new', 'k' => 'col', 'w' => 4, 'kids' => []],
+            ['id' => 'c_links', 'k' => 'col', 'w' => 8, 'kids' => [
+                ['id' => 'b_links', 'k' => 'links', 't' => ['*' => 'Links'], 'kids' => []],
+            ]],
+        ];
+        $kids = [
+            self::item('i_a', 'A', ['sub' => 'mega', 'kids' => $columns]),
+            self::item('i_b', 'B', ['sub' => 'tabs', 'src' => ['k' => 'cat', 'id' => 10], 'kids' => [
+                ['id' => 'c_tab', 'k' => 'col', 'w' => 12, 'kids' => []],
+            ]]),
+        ];
+
+        [$panel, $tabs] = $this->shop()->writeEdited($kids)->getEntries();
+        $edited = $panel->getSubmenu()?->getColumns() ?? [];
+        self::assertSame(['c_new', 'c_links'], self::partsOf($edited));
+        $empty = $edited[1]->getBlocks()[0] ?? null;
+        self::assertSame(
+            ['b_links', WrittenBlockInterface::NOTHING, 'Links'],
+            [$empty?->getPartId(), $empty?->getKind(), $empty?->getTitle()]
+        );
+        $tab = $tabs->getSubmenu()?->getTabs()[0] ?? null;
+        self::assertSame(['c_tab'], self::partsOf($tab?->getColumns() ?? []));
+
+        [$panel, $tabs] = $this->shop()->write($kids)->getEntries();
+        self::assertNull($panel->getSubmenu());
+        self::assertSame([], $tabs->getSubmenu()?->getTabs()[0]?->getColumns());
+    }
+
+    /**
+     * @param list<WrittenColumnInterface> $columns
+     * @return list<string>
+     */
+    private static function partsOf(array $columns): array
+    {
+        return array_map(static fn (WrittenColumnInterface $column): string => $column->getPartId(), $columns);
+    }
+
     /**
      * @return array<string, array{array<string, mixed>}>
      */

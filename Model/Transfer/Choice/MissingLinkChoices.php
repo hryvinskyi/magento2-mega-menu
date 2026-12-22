@@ -14,7 +14,10 @@ use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
 /**
  * The choices for a missing link, by code
  *
- * Filled through the container configuration (argument `choices`); every choice `MissingLinkChoice` names has one.
+ * Filled through the container configuration (argument `choices`); every choice `MissingLinkChoice` names has one. The
+ * configuration also names the kinds of link a person is first offered to keep as an address (argument `kept`): those
+ * whose thing is likely to come to this shop later under the same address. Any other kind is first offered to be left
+ * out.
  */
 class MissingLinkChoices
 {
@@ -25,8 +28,9 @@ class MissingLinkChoices
 
     /**
      * @param array<array-key,MissingLinkChoiceInterface> $choices each found by its own code
+     * @param array<string,bool> $kept The code of a kind of link => whether keeping its address is suggested
      */
-    public function __construct(array $choices = [])
+    public function __construct(array $choices = [], private readonly array $kept = [])
     {
         foreach ($choices as $choice) {
             $this->choices[$choice->getCode()] = $choice;
@@ -44,5 +48,19 @@ class MissingLinkChoices
     {
         return $this->choices[$choice->value]
             ?? throw new \InvalidArgumentException(sprintf('No choice is registered as "%s".', $choice->value));
+    }
+
+    /**
+     * Get the choice a person is first offered for a missing link
+     *
+     * @param string $kind
+     * @param string $address The address it can be kept as; '' when it cannot be kept
+     * @return MissingLinkChoice
+     */
+    public function suggested(string $kind, string $address): MissingLinkChoice
+    {
+        return $address !== '' && ($this->kept[$kind] ?? false)
+            ? MissingLinkChoice::KeepAddress
+            : MissingLinkChoice::LeaveOut;
     }
 }

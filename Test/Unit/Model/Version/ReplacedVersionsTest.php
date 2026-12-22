@@ -17,8 +17,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * "Keep Published Versions" keeps that many of the newest replaced regular versions and removes the older ones; 0
- * keeps all; the version in effect and a version still going live later are never removed
+ * "Keep Published Versions" keeps that many published versions, the one in effect counted among them, and removes the
+ * older ones; 0 keeps all; the version in effect and a version still going live later are never removed
  */
 class ReplacedVersionsTest extends TestCase
 {
@@ -46,12 +46,27 @@ class ReplacedVersionsTest extends TestCase
     public static function settings(): array
     {
         return [
-            'twelve replaced, keep 10: the two oldest go' => [self::published(13), 10, [101, 102]],
+            'thirteen published, keep 10: the live one and nine more stay' => [
+                self::published(13),
+                10,
+                [101, 102, 103],
+            ],
+            'exactly as many as are kept: none goes' => [self::published(10), 10, []],
             'keep 0 keeps all' => [self::published(13), 0, []],
+            'an older placement still waiting for the job survives pruning' => [
+                [
+                    ...self::published(1),
+                    S::regular(102, 2, self::NOW, placement: '{"place":"manual","stores":[1]}', applied: false),
+                    S::regular(103, 3, self::NOW),
+                    S::regular(104, 4, self::NOW),
+                ],
+                1,
+                [101, 103],
+            ],
             'the version in effect and one going live later are never removed' => [
                 [...self::published(3), S::regular(104, 4, '2026-12-20 00:00:00')],
                 1,
-                [101],
+                [101, 102],
             ],
         ];
     }

@@ -20,8 +20,9 @@ use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 
 /**
- * Copies a menu as a new draft: "‹name› (copy)", the next free identifier ending in `-copy`, the same place and
- * Design, no store view, and the tree live now (or the draft of a menu never published) without its campaigns
+ * Copies a menu as a new draft: "‹name› (copy)", the next free identifier ending in `-copy`, the same place, no
+ * store view, and the tree and Design live now (or those of the draft of a menu never published) without its
+ * campaigns
  *
  * The identifier is free when it is proposed; another duplicate may take it before the copy is stored, and the
  * database then refuses it. The next free one is then looked for again, a bounded number of times. Serving no store
@@ -66,7 +67,7 @@ class DuplicateMenu
     {
         $source = $this->menus->get($menuId);
         $name = $this->names->ofCopy($source->getName());
-        $tree = $this->copies->of($menuId);
+        $copied = $this->copies->content($menuId);
         for ($attempt = 1;; $attempt++) {
             $code = $this->codes->nextFree($source->getCode(), self::SUFFIX);
             try {
@@ -75,8 +76,8 @@ class DuplicateMenu
                     $name,
                     $source->getPlace(),
                     [],
-                    $source->getDesign(),
-                    $tree,
+                    $copied->getDesign(),
+                    $copied->getTree(),
                     $actor
                 );
 

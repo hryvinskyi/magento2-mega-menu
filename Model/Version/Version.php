@@ -9,17 +9,22 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Version;
 
+use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ChangeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Magento\Framework\Exception\NoSuchEntityException;
 
 /**
  * A version of a menu as it is stored
  *
- * Its tree and its changes stay in their stored form until first asked for, so a list of versions reads none of
- * them. A new instance holds nothing; what was read arrives through withData(), which answers a copy.
+ * Its tree, its changes, its Design and its placement stay in their stored form until first asked for, so a
+ * list of versions reads none of them. A new instance holds nothing. The withData() method returns a populated copy.
  */
 class Version implements VersionInterface
 {
@@ -94,6 +99,26 @@ class Version implements VersionInterface
     private int $revision = 1;
 
     /**
+     * @var string|null
+     */
+    private ?string $storedDesign = null;
+
+    /**
+     * @var string|null
+     */
+    private ?string $storedPlacement = null;
+
+    /**
+     * @var bool
+     */
+    private bool $applied = false;
+
+    /**
+     * @var int|null
+     */
+    private ?int $restoredFrom = null;
+
+    /**
      * @var TreeInterface|null
      */
     private ?TreeInterface $tree = null;
@@ -104,10 +129,25 @@ class Version implements VersionInterface
     private ?array $changes = null;
 
     /**
-     * @param TreeParserInterface $parser Reads the stored tree and changes when they are first asked for
+     * @var MenuDesignInterface|null
      */
-    public function __construct(private readonly TreeParserInterface $parser)
-    {
+    private ?MenuDesignInterface $design = null;
+
+    /**
+     * @var MenuPlacementInterface|null
+     */
+    private ?MenuPlacementInterface $placement = null;
+
+    /**
+     * @param TreeParserInterface $parser Reads the stored tree and changes when they are first asked for
+     * @param MenuDesignReader $designs Reads the stored Design when it is first asked for
+     * @param StoredPlacement $placements Reads a placement when it is first asked for
+     */
+    public function __construct(
+        private readonly TreeParserInterface $parser,
+        private readonly MenuDesignReader $designs,
+        private readonly StoredPlacement $placements
+    ) {
     }
 
     /**
@@ -127,6 +167,11 @@ class Version implements VersionInterface
      * @param string $savedBy
      * @param string $note
      * @param int $revision how many times its tree has been stored
+     * @param string|null $design the stored Design; null for a campaign, or for a version stored with the defaults
+     * @param string|null $placement the placement a draft stores, or a regular version published at a set time
+     *     applies; null when it stores none
+     * @param bool $applied Whether the publication's placement has been applied or superseded
+     * @param int|null $restoredFrom The number of the published version the draft was put back from
      * @return self
      */
     public function withData(
@@ -143,7 +188,11 @@ class Version implements VersionInterface
         string $savedAt,
         string $savedBy,
         string $note,
-        int $revision
+        int $revision,
+        ?string $design,
+        ?string $placement = null,
+        bool $applied = false,
+        ?int $restoredFrom = null
     ): self {
         $copy = clone $this;
         $copy->id = $id;
@@ -160,8 +209,14 @@ class Version implements VersionInterface
         $copy->savedBy = $savedBy;
         $copy->note = $note;
         $copy->revision = $revision;
+        $copy->storedDesign = $design;
+        $copy->storedPlacement = $placement;
+        $copy->applied = $applied;
+        $copy->restoredFrom = $restoredFrom;
         $copy->tree = null;
         $copy->changes = null;
+        $copy->design = null;
+        $copy->placement = null;
 
         return $copy;
     }
@@ -231,6 +286,45 @@ class Version implements VersionInterface
     /**
      * @inheritDoc
      *
+     * @throws InvalidDesignException When the stored Design no longer reads
+     */
+    public function getDesign(): ?MenuDesignInterface
+    {
+        if ($this->kind === self::KIND_CAMPAIGN) {
+            return null;
+        }
+
+        return $this->design ??= $this->designs->readJson($this->storedDesign);
+    }
+
+    /**
+     * @inheritDoc
+     *
+     * @throws NoSuchEntityException When the draft stores no placement and its menu is gone
+     * @throws \UnexpectedValueException When the stored placement no longer reads
+     */
+    public function getPlacement(): ?MenuPlacementInterface
+    {
+        if ($this->kind === self::KIND_CAMPAIGN
+            || ($this->kind === self::KIND_REGULAR && $this->storedPlacement === null)
+        ) {
+            return null;
+        }
+
+        return $this->placement ??= $this->placements->of($this->menuId, $this->storedPlacement);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getUnappliedPlacement(): ?MenuPlacementInterface
+    {
+        return $this->kind === self::KIND_REGULAR && !$this->applied ? $this->getPlacement() : null;
+    }
+
+    /**
+     * @inheritDoc
+     *
      * @throws InvalidTreeException When the stored changes no longer read
      */
     public function getChanges(): array
@@ -288,5 +382,13 @@ class Version implements VersionInterface
     public function getNote(): string
     {
         return $this->note;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getRestoredFrom(): ?int
+    {
+        return $this->restoredFrom;
     }
 }

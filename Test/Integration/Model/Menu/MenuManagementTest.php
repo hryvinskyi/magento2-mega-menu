@@ -13,10 +13,10 @@ use Hryvinskyi\MegaMenu\Model\Menu\HeaderSlotsInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\Management\PlaceMenu;
 use Hryvinskyi\MegaMenu\Model\Menu\Management\RenameMenu;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Menus;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Objects;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\RecordingEventManager;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\NewMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
@@ -26,6 +26,7 @@ use Hryvinskyi\MegaMenuApi\Api\MenuManagementInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRefusal;
 use Hryvinskyi\MegaMenuApi\Api\MenuSeedInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuSeedsInterface;
+use Hryvinskyi\MegaMenuApi\Api\PublishingInterface;
 use Hryvinskyi\MegaMenuApi\Api\NewMenuFactoryInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Store\Api\Data\StoreInterface;
@@ -90,17 +91,17 @@ class MenuManagementTest extends TestCase
         }
     }
 
-    public function testADuplicateIsADraftOfTheLiveTreeWithTheDesignAndNoStoreViewCampaignOrSchedule(): void
+    public function testADuplicateIsADraftOfTheLiveTreeAndDesignWithNoStoreViewCampaignOrSchedule(): void
     {
-        $design = Objects::get(MenuDesignReader::class)->read(['align' => 'left', 'trigger' => 'click']);
+        $design = Menus::design(['align' => 'left', 'trigger' => 'click', 'hl' => '#2f5d50']);
         $source = Menus::stored(
             'main-menu',
             'Main menu',
             [self::DEFAULT_STORE_VIEW],
             Menus::tree(['i_draft']),
-            $design
+            Menus::design(['hl' => '#7a4b1f'])
         );
-        $this->publish($source->getId(), ['i_live']);
+        $this->publish($source->getId(), ['i_live'], $design);
         Menus::versionStore()->insertCampaign(
             $source->getId(),
             'Black Friday',
@@ -131,7 +132,7 @@ class MenuManagementTest extends TestCase
                 $copy->getCode(),
                 $copy->getPlace(),
                 $copy->getStoreIds(),
-                $copy->getDesign()->toArray(),
+                Menus::versions()->draftOf($copy->getId())->getDesign()?->toArray(),
                 $copy->getUpdatedBy(),
                 $this->kindsOf($copy->getId()),
                 Menus::versions()->draftOf($copy->getId())->getTree()?->getIds(),
@@ -222,6 +223,59 @@ class MenuManagementTest extends TestCase
         );
     }
 
+    public function testADraftPlacementSavedForAMenuNeverPublishedPlacesTheMenuAtOnceAndTakesNoHeader(): void
+    {
+        $menu = Menus::stored('main-menu', 'Main menu');
+
+        Menus::versions()->saveDraft(
+            $menu->getId(),
+            Menus::content(
+                Menus::tree(),
+                null,
+                Menus::placement(MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW])
+            ),
+            'admin'
+        );
+
+        $stored = Menus::repository()->get($menu->getId());
+        self::assertSame(
+            [MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW], null],
+            [$stored->getPlace(), $stored->getStoreIds(), $this->header()->menuIdOf(self::DEFAULT_STORE_VIEW)]
+        );
+    }
+
+    public function testALiveMenuPlacedThroughTheContractKeepsThatPlacementWhenItsDraftIsPublished(): void
+    {
+        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW]);
+        $this->publish($menu->getId(), ['i_live']);
+        Objects::get(HeaderSlotsInterface::class)->assign($menu->getId(), [self::DEFAULT_STORE_VIEW]);
+        Menus::versions()->saveDraft(
+            $menu->getId(),
+            Menus::content(
+                Menus::tree(['i_new']),
+                null,
+                Menus::placement(MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW])
+            ),
+            'admin'
+        );
+        $read = Menus::versions()->draftOf($menu->getId())->getRevision();
+
+        $this->management()->place($menu->getId(), MenuInterface::PLACE_MANUAL, [self::DEFAULT_STORE_VIEW], 'console');
+        Objects::get(PublishingInterface::class)->publish($menu->getId(), 'admin');
+
+        $stored = Menus::repository()->get($menu->getId());
+        self::assertSame(
+            [MenuInterface::PLACE_MANUAL, [self::DEFAULT_STORE_VIEW], null, ['i_new'], $read + 1],
+            [
+                $stored->getPlace(),
+                $stored->getStoreIds(),
+                $this->header()->menuIdOf(self::DEFAULT_STORE_VIEW),
+                Menus::versions()->draftOf($menu->getId())->getTree()?->getIds(),
+                Menus::versions()->draftOf($menu->getId())->getRevision(),
+            ]
+        );
+    }
+
     public function testANewMenuIsOfferedToStartFromTheCatalogueACopyOfAMenuOrNothingInThatOrder(): void
     {
         self::assertSame(
@@ -268,13 +322,15 @@ class MenuManagementTest extends TestCase
      * Store a regular version that went live long ago, as publishing would
      *
      * @param list<string> $itemIds
+     * @param MenuDesignInterface|null $design null for the default Design
      */
-    private function publish(int $menuId, array $itemIds): void
+    private function publish(int $menuId, array $itemIds, ?MenuDesignInterface $design = null): void
     {
         Menus::versionStore()->insertRegular(
             $menuId,
             1,
             Menus::parser()->print(Menus::tree($itemIds)),
+            $design ?? Menus::design(),
             self::LONG_AGO,
             self::LONG_AGO,
             'admin',

@@ -10,26 +10,30 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Menu;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
+use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
+use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\HeaderHandover;
 use Hryvinskyi\MegaMenu\Model\Menu\HeaderSlotsInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\Management\DeleteMenu;
 use Hryvinskyi\MegaMenu\Model\Menu\Management\PlaceMenu;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuPlacement;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDeletionInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuLockInterface;
+use Hryvinskyi\MegaMenu\Model\Menu\MenuPlacement;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuPlacingInterface;
+use Hryvinskyi\MegaMenu\Model\Menu\Placing;
 use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Storage\TransactionInterface;
+use Hryvinskyi\MegaMenu\Model\Version\ClosedRequests;
 use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
+use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface;
+use Hryvinskyi\MegaMenu\Model\Version\ScheduledStoreInterface;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\PlacementFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\StoreViewsFake;
-use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
-use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,15 +60,41 @@ class MenuLockingTest extends TestCase
         $slots->method('assign')->willReturn([self::STORE_VIEW]);
         $slots->method('free')->willReturn([]);
 
+        $drafts = $this->createStub(DraftStoreInterface::class);
+        $drafts->method('draftOf')->willReturn((new MenuFactoryFake())->version(
+            13,
+            self::MENU,
+            VersionInterface::KIND_DRAFT,
+            null,
+            '',
+            null,
+            null,
+            null,
+            null,
+            null,
+            '2026-01-01 00:00:00',
+            'admin',
+            ''
+        ));
+        $clock = $this->createStub(UtcClockInterface::class);
+        $clock->method('now')->willReturn(new \DateTimeImmutable('2026-12-04 10:00:00', new \DateTimeZone('UTC')));
+
         $placing = new PlaceMenu(
             $this->menus(),
             new MenuPlacement(new StoreViewsFake()),
             $locks,
-            $this->createStub(MenuPlacingInterface::class),
             $this->live($steps),
-            new HeaderHandover(),
-            $this->createStub(HeaderPlacementInterface::class),
-            $slots,
+            new Placing(
+                $this->createStub(MenuPlacingInterface::class),
+                new HeaderHandover(),
+                $this->createStub(HeaderPlacementInterface::class),
+                $slots
+            ),
+            new PlacementFactoryFake(),
+            $drafts,
+            $this->createStub(ScheduledStoreInterface::class),
+            $this->createStub(ClosedRequests::class),
+            $clock,
             $this->transaction($steps),
             $this->createStub(LiveChanges::class)
         );
@@ -158,7 +188,6 @@ class MenuLockingTest extends TestCase
             'Main menu',
             MenuInterface::PLACE_HEADER,
             [self::STORE_VIEW],
-            (new MenuDesignReader($factory))->defaults(),
             '2026-12-04 10:00:00',
             'admin'
         ));

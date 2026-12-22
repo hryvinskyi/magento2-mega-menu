@@ -14,7 +14,6 @@ use Hryvinskyi\MegaMenu\Model\Menu\CopiedTree;
 use Hryvinskyi\MegaMenu\Model\Menu\FreeCode;
 use Hryvinskyi\MegaMenu\Model\Menu\Management\DuplicateMenu;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCode;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCreationInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\TakenCodesInterface;
@@ -22,6 +21,7 @@ use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
 use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\DraftContentFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuStoreFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture as F;
@@ -113,7 +113,6 @@ class DuplicateMenuTest extends TestCase
     {
         $longest = str_repeat('a', MenuCode::MAX_LENGTH);
         $factory = new MenuFactoryFake();
-        $design = (new MenuDesignReader($factory))->defaults();
         $store = new MenuStoreFake([
             $factory->menu(
                 self::SOURCE,
@@ -121,7 +120,6 @@ class DuplicateMenuTest extends TestCase
                 'Main menu',
                 MenuInterface::PLACE_HEADER,
                 [1],
-                $design,
                 '2026-12-04 10:00:00',
                 'admin'
             ),
@@ -131,7 +129,6 @@ class DuplicateMenuTest extends TestCase
                 'Main menu (copy)',
                 MenuInterface::PLACE_HEADER,
                 [],
-                $design,
                 '2026-12-04 10:00:00',
                 'admin'
             ),
@@ -176,7 +173,7 @@ class DuplicateMenuTest extends TestCase
                 $this->createStub(RegularStoreInterface::class),
                 new LiveVersionRule(),
                 $clock
-            )),
+            ), new DraftContentFactoryFake()),
             new MenuName()
         );
     }
@@ -196,7 +193,6 @@ class DuplicateMenuTest extends TestCase
             'Main menu',
             MenuInterface::PLACE_HEADER,
             [1],
-            (new MenuDesignReader($factory))->defaults(),
             '2026-12-04 10:00:00',
             'admin'
         ));

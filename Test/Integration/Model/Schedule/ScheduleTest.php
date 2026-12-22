@@ -31,6 +31,7 @@ class ScheduleTest extends TestCase
             $menu->getId(),
             1,
             Menus::parser()->print(Menus::tree(['i_home', 'i_sale'])),
+            Menus::design(),
             self::LONG_AGO,
             self::LONG_AGO,
             'admin',

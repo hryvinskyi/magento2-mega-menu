@@ -19,6 +19,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ArrivedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportPreviewInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\MissingLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
 
 /**
  * Creates the values of a transfer the way the container's factories do, without the container
@@ -29,23 +30,27 @@ class TransferFactoryFake implements TransferFactoryInterface
         string $name,
         string $code,
         array $versionNames,
+        array $datedCampaigns,
         int $barItems,
         int $barItemsWithSubmenu,
         int $links,
         int $linksFound
     ): ImportedMenuInterface {
-        return (new ImportedMenu())
-            ->withData($name, $code, $versionNames, $barItems, $barItemsWithSubmenu, $links, $linksFound);
+        return (new ImportedMenu())->withData(
+            $name,
+            $code,
+            $versionNames,
+            $datedCampaigns,
+            $barItems,
+            $barItemsWithSubmenu,
+            $links,
+            $linksFound
+        );
     }
 
-    public function missingLink(
-        string $key,
-        string $kind,
-        string $label,
-        array $usedIn,
-        string $address
-    ): MissingLinkInterface {
-        return (new MissingLink())->withData($key, $kind, $label, $usedIn, $address);
+    public function missingLink(string $key, array $link, MissingLinkChoice $suggested): MissingLinkInterface
+    {
+        return (new MissingLink())->withData($key, $link, $suggested);
     }
 
     public function preview(array $menus, array $missingLinks, string $shop, string $exportedAt): ImportPreviewInterface

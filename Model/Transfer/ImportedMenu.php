@@ -32,6 +32,11 @@ class ImportedMenu implements ImportedMenuInterface
     private array $versionNames = [];
 
     /**
+     * @var list<string>
+     */
+    private array $datedCampaigns = [];
+
+    /**
      * @var int
      */
     private int $barItems = 0;
@@ -57,6 +62,7 @@ class ImportedMenu implements ImportedMenuInterface
      * @param string $name
      * @param string $code
      * @param list<string> $versionNames
+     * @param list<string> $datedCampaigns
      * @param int $barItems
      * @param int $barItemsWithSubmenu
      * @param int $links
@@ -67,6 +73,7 @@ class ImportedMenu implements ImportedMenuInterface
         string $name,
         string $code,
         array $versionNames,
+        array $datedCampaigns,
         int $barItems,
         int $barItemsWithSubmenu,
         int $links,
@@ -76,6 +83,7 @@ class ImportedMenu implements ImportedMenuInterface
         $copy->name = $name;
         $copy->code = $code;
         $copy->versionNames = $versionNames;
+        $copy->datedCampaigns = $datedCampaigns;
         $copy->barItems = $barItems;
         $copy->barItemsWithSubmenu = $barItemsWithSubmenu;
         $copy->links = $links;
@@ -106,6 +114,14 @@ class ImportedMenu implements ImportedMenuInterface
     public function getVersionNames(): array
     {
         return $this->versionNames;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getDatedCampaigns(): array
+    {
+        return $this->datedCampaigns;
     }
 
     /**

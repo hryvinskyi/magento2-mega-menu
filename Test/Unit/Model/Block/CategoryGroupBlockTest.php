@@ -83,7 +83,7 @@ class CategoryGroupBlockTest extends TestCase
         ));
     }
 
-    public function testTheAllLinkLeadsToTheGroupsCategoryUnderItsNameWithTheNumberItsPageLists(): void
+    public function testTheAllLinkLeadsToTheGroupsCategoryUnderItsNameWithoutANumber(): void
     {
         $all = self::written($this->shop(), ['viewAll' => true, 'count' => true])?->getAll();
 
@@ -91,19 +91,18 @@ class CategoryGroupBlockTest extends TestCase
         self::assertSame('Women', $all->getTitle());
         self::assertSame(F::url(10), $all->getLink()?->getUrl());
         self::assertSame('c10', $all->getLink()->getTarget());
-        self::assertSame(4, $all->getCount());
+        self::assertNull($all->getCount());
         self::assertSame('b_1:10', $all->getKey());
         self::assertSame('b_1', $all->getPartId());
     }
 
-    public function testAGroupOverTheStoreViewsRootCategoryHasNoAllLinkAndNoHeadingOfItsOwn(): void
+    public function testAGroupOverTheStoreViewsRootCategoryHasNoAllLink(): void
     {
         $block = self::written($this->shop(), ['root' => ['k' => 'root'], 'viewAll' => true]);
 
         self::assertNotNull($block);
         self::assertSame(['Women'], F::titles($block->getEntries()));
         self::assertNull($block->getAll());
-        self::assertSame('', $block->getTitle());
     }
 
     /**
@@ -113,7 +112,7 @@ class CategoryGroupBlockTest extends TestCase
     {
         return [
             'a title typed for the group' => [['t' => ['*' => 'Shop women']], 'Shop women'],
-            'no title typed: the name of its category' => [[], 'Women'],
+            'no title typed: none' => [[], ''],
         ];
     }
 
@@ -121,10 +120,8 @@ class CategoryGroupBlockTest extends TestCase
      * @param array<string,mixed> $fields
      */
     #[DataProvider('headings')]
-    public function testTheHeadingIsTheTitleTypedForTheGroupElseTheNameOfItsCategory(
-        array $fields,
-        string $heading
-    ): void {
+    public function testTheHeadingIsTheTitleTypedForTheGroupAndNothingElse(array $fields, string $heading): void
+    {
         $block = self::written($this->shop(), $fields);
 
         self::assertSame($heading, $block?->getTitle());

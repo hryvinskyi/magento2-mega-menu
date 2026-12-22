@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Written;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenPictureInterface;
@@ -79,6 +80,11 @@ class WrittenEntry implements WrittenEntryInterface
     private array $hidden = [];
 
     /**
+     * @var WrittenDesignInterface|null
+     */
+    private ?WrittenDesignInterface $design = null;
+
+    /**
      * A copy holding these values
      *
      * @param string $key
@@ -92,6 +98,7 @@ class WrittenEntry implements WrittenEntryInterface
      * @param WrittenPictureInterface|null $picture
      * @param string $swatch
      * @param array<string,list<string>> $hidden breakpoint set → breakpoints it is not shown on
+     * @param WrittenDesignInterface|null $design
      * @return self
      */
     public function withData(
@@ -105,7 +112,8 @@ class WrittenEntry implements WrittenEntryInterface
         ?int $count,
         ?WrittenPictureInterface $picture,
         string $swatch,
-        array $hidden
+        array $hidden,
+        ?WrittenDesignInterface $design
     ): self {
         $copy = clone $this;
         $copy->key = $key;
@@ -119,6 +127,7 @@ class WrittenEntry implements WrittenEntryInterface
         $copy->picture = $picture;
         $copy->swatch = $swatch;
         $copy->hidden = $hidden;
+        $copy->design = $design;
 
         return $copy;
     }
@@ -209,5 +218,13 @@ class WrittenEntry implements WrittenEntryInterface
     public function getSubmenu(): ?WrittenSubmenuInterface
     {
         return $this->submenu;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getDesign(): ?WrittenDesignInterface
+    {
+        return $this->design;
     }
 }

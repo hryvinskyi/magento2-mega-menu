@@ -58,6 +58,17 @@ class ProductSources
     }
 
     /**
+     * Get the source with this code, or the first there is
+     *
+     * @param string $code
+     * @return ProductSourceInterface|null Null in a shop without a source
+     */
+    public function preferred(string $code): ?ProductSourceInterface
+    {
+        return $this->sources[$code] ?? $this->all()[0] ?? null;
+    }
+
+    /**
      * Every source, in the order they were registered
      *
      * @return list<ProductSourceInterface>

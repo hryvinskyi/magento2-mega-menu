@@ -10,12 +10,15 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Version;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
+use Hryvinskyi\MegaMenu\Model\Menu\MenuLockInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
 use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
 use Hryvinskyi\MegaMenu\Model\Storage\Instant;
+use Hryvinskyi\MegaMenu\Model\Version\CampaignWrites;
 use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
 use Hryvinskyi\MegaMenu\Model\Version\DraftSaving;
+use Hryvinskyi\MegaMenu\Model\Version\UnpublishedChanges;
 use Hryvinskyi\MegaMenu\Model\Version\Versions;
 use Hryvinskyi\MegaMenu\Model\Version\CampaignStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
@@ -23,12 +26,13 @@ use Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\VersionLookupInterface;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\TransactionFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture as F;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ChangeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\StaleDraftException;
 use Magento\Framework\Exception\InputException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +50,7 @@ class VersionsTest extends TestCase
     private const ENDS = '2026-12-05 00:00:00';
 
     /**
-     * @return array<string, array{class-string<\Throwable>, string, string, string, list<ChangeInterface>}>
+     * @return array<string, array{class-string<\Throwable>, string|null, string|null, string, list<ChangeInterface>}>
      */
     public static function refusedCampaigns(): array
     {
@@ -65,6 +69,13 @@ class VersionsTest extends TestCase
                 InputException::class,
                 '2026-11-27 00:00:00',
                 '2026-11-26 23:59:59',
+                self::NAME,
+                $move,
+            ],
+            'a start without an end' => [
+                InputException::class,
+                self::STARTS,
+                null,
                 self::NAME,
                 $move,
             ],
@@ -113,8 +124,8 @@ class VersionsTest extends TestCase
     #[DataProvider('refusedCampaigns')]
     public function testACampaignIsRefusedAndNothingIsStored(
         string $refusal,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $name,
         array $changes
     ): void {
@@ -155,6 +166,26 @@ class VersionsTest extends TestCase
         );
 
         self::assertSame(self::CAMPAIGN, $campaign->getId());
+    }
+
+    public function testACampaignWithoutDatesIsStoredWithoutThem(): void
+    {
+        $changes = '[{"op":"move","id":"i_a","to":0}]';
+        $campaigns = $this->createMock(CampaignStoreInterface::class);
+        $campaigns->expects(self::once())->method('insertCampaign')
+            ->with(self::MENU, self::NAME, $changes, null, null, '2026-11-20 10:00:00', 'admin')
+            ->willReturn(self::CAMPAIGN);
+        $lookup = $this->createStub(VersionLookupInterface::class);
+        $lookup->method('find')->willReturnMap([[self::CAMPAIGN, $this->campaign(self::CAMPAIGN)]]);
+
+        $this->versions($campaigns, $lookup)->saveCampaign(
+            self::MENU,
+            self::NAME,
+            F::parser()->parseChanges($changes),
+            null,
+            null,
+            'admin'
+        );
     }
 
     /**
@@ -230,6 +261,50 @@ class VersionsTest extends TestCase
         self::assertSame($announced, $told);
     }
 
+    public function testCreatingACampaignChecksTheUnpublishedDraftRevisionAfterTakingTheMenuLock(): void
+    {
+        $tree = F::parser()->parse(F::menu([F::item('i_a')]));
+        $draft = $this->createStub(VersionInterface::class);
+        $draft->method('getTree')->willReturn($tree);
+        $draft->method('getMenuId')->willReturn(self::MENU);
+        $draft->method('getKind')->willReturn(VersionInterface::KIND_DRAFT);
+        $revision = 1;
+        $draft->method('getRevision')->willReturnCallback(static function () use (&$revision): int {
+            return $revision;
+        });
+        $drafts = $this->createStub(DraftStoreInterface::class);
+        $drafts->method('draftOf')->willReturn($draft);
+        $locks = $this->createStub(MenuLockInterface::class);
+        $locks->method('lock')->willReturnCallback(static function () use (&$revision): bool {
+            ++$revision;
+            return true;
+        });
+        $campaigns = $this->createMock(CampaignStoreInterface::class);
+        $campaigns->expects(self::never())->method('insertCampaign');
+        $versions = $this->versions($campaigns, locks: $locks, drafts: $drafts);
+        $key = $versions->campaignBaseKey($draft);
+
+        $this->expectException(StaleDraftException::class);
+        $versions->saveCampaignTree(self::MENU, self::NAME, $tree, $key, null, null, 'anna', null, null);
+    }
+
+    public function testTheRegularVersionInEffectIsThePublishedOneAndAMenuNeverPublishedHasNone(): void
+    {
+        $published = $this->createStub(RegularStoreInterface::class);
+        $published->method('regularsOf')->willReturn([$this->regular()]);
+        $never = $this->createStub(RegularStoreInterface::class);
+        $never->method('regularsOf')->willReturn([]);
+        $campaigns = $this->createStub(CampaignStoreInterface::class);
+
+        self::assertSame(
+            [12, null],
+            [
+                $this->versions($campaigns, null, $published)->regularInEffect(self::MENU)?->getId(),
+                $this->versions($campaigns, null, $never)->regularInEffect(self::MENU),
+            ]
+        );
+    }
+
     /**
      * A live change that keeps what it was told instead of purging pages and firing the event
      *
@@ -252,26 +327,40 @@ class VersionsTest extends TestCase
         CampaignStoreInterface $campaigns,
         ?VersionLookupInterface $lookup = null,
         ?RegularStoreInterface $regulars = null,
-        ?LiveChanges $changes = null
+        ?LiveChanges $changes = null,
+        ?MenuLockInterface $locks = null,
+        ?DraftStoreInterface $drafts = null
     ): Versions {
         $clock = $this->createStub(UtcClockInterface::class);
         $clock->method('now')->willReturn(new \DateTimeImmutable('2026-11-20 10:00:00', new \DateTimeZone('UTC')));
         $lookup ??= $this->createStub(VersionLookupInterface::class);
         $regulars ??= $this->createStub(RegularStoreInterface::class);
+        $current = new CurrentRegular($regulars, new LiveVersionRule(), $clock);
+        if ($locks === null) {
+            $locks = $this->createStub(MenuLockInterface::class);
+            $locks->method('lock')->willReturn(true);
+        }
 
         return new Versions(
             $lookup,
-            $this->createStub(DraftStoreInterface::class),
-            $campaigns,
-            $this->createStub(MenuRepositoryInterface::class),
+            $drafts ?? $this->createStub(DraftStoreInterface::class),
+            new CampaignWrites(
+                $campaigns,
+                $lookup,
+                new TransactionFake(),
+                $locks,
+                F::parser(),
+                $clock,
+                $current,
+                $changes ?? $this->createStub(LiveChanges::class)
+            ),
             $this->createStub(DraftSaving::class),
-            F::parser(),
-            F::diff(),
-            $clock,
-            new CurrentRegular($regulars, new LiveVersionRule(), $clock),
+            $this->createStub(UnpublishedChanges::class),
+            $current,
             new MenuName(),
             new Instant(),
-            $changes ?? $this->createStub(LiveChanges::class)
+            F::parser(),
+            F::campaignChanges()
         );
     }
 

@@ -34,6 +34,7 @@ class ReferenceCheckTest extends TestCase
             'an e-mail address' => [['k' => 'url', 'u' => 'mailto:help@shop.test']],
             'a telephone number' => [['k' => 'url', 'u' => 'tel:+380441234567']],
             'an address of 2000 characters' => [['k' => 'url', 'u' => '/' . str_repeat('ä', 1999)]],
+            'an address typed no further than its scheme' => [['k' => 'url', 'u' => 'https://']],
             'no link' => [['k' => 'none']],
             'the root category' => [['k' => 'root']],
             'the category of the tab' => [['k' => 'tab']],

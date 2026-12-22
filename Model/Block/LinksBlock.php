@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\LinkedEntryWriter;
@@ -62,6 +63,7 @@ class LinksBlock implements BlockKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -72,7 +74,8 @@ class LinksBlock implements BlockKindInterface
         private readonly BlockFactoryInterface $written,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design
     ) {
     }
 
@@ -109,15 +112,19 @@ class LinksBlock implements BlockKindInterface
      */
     public function describe(): ?KindDescriptionInterface
     {
+        $links = (string)__('Links');
+
         return $this->kinds->block(
             self::CODE,
-            (string)__('Links'),
+            $links,
             self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Heading'), (string)__('Links')),
+                $this->descriptions->titles('t', (string)__('Heading'), $links),
                 ...$this->common->whenShown(),
             ],
-            Place::Block
+            Place::Block,
+            ['t' => ['*' => $links]],
+            $this->design->ofBlock(true, true)
         );
     }
 
@@ -156,7 +163,9 @@ class LinksBlock implements BlockKindInterface
             null,
             null,
             [],
-            $this->screens->hidden($values, 'hide')
+            $this->screens->hidden($values, 'hide'),
+            [],
+            null
         );
     }
 }

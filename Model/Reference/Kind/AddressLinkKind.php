@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenu\Model\Reference\Kind;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Reference\ResolvedLinkFactoryInterface;
+use Hryvinskyi\MegaMenu\Model\Reference\UnfinishedAddress;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
@@ -29,6 +30,9 @@ use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
  * shop starting with one "/" (two slashes, or a slash and a backslash, leave the host to the browser), a place on
  * the page starting with "#", or a `mailto:` or `tel:` address; at most 2000 characters.
  *
+ * An address typed no further than `http://` or `https://` is taken too, and is no link until the rest is typed: the
+ * title stands without one.
+ *
  * A path is put after the store view's base address; anything else is written as typed. The link leads outside the
  * shop when it names a host other than the store view's. It is always available and has no name of its own.
  */
@@ -36,7 +40,11 @@ class AddressLinkKind implements LinkKindInterface
 {
     public const CODE = 'url';
 
-    private const ADDRESS = 'u';
+    /**
+     * The field of the reference that holds the address as typed
+     */
+    public const ADDRESS = 'u';
+
     private const MAX_LENGTH = 2000;
     private const ABSOLUTE = '~^https?://[^/\\\\\s?#]+~i';
     private const HOST = '~^https?://(?:[^/\\\\\s?#@]*@)?([^/\\\\\s?#:]+)~i';
@@ -49,6 +57,7 @@ class AddressLinkKind implements LinkKindInterface
 
     /**
      * @param ReferenceFields $fields
+     * @param UnfinishedAddress $unfinished
      * @param StoreAddressInterface $stores
      * @param ResolvedLinkFactoryInterface $links
      * @param KindDescriptionFactoryInterface $kinds
@@ -56,6 +65,7 @@ class AddressLinkKind implements LinkKindInterface
      */
     public function __construct(
         private readonly ReferenceFields $fields,
+        private readonly UnfinishedAddress $unfinished,
         private readonly StoreAddressInterface $stores,
         private readonly ResolvedLinkFactoryInterface $links,
         private readonly KindDescriptionFactoryInterface $kinds,
@@ -96,6 +106,9 @@ class AddressLinkKind implements LinkKindInterface
     public function resolve(ValuesInterface $reference, WriteContextInterface $context): ResolvedLinkInterface
     {
         $address = $reference->text(self::ADDRESS);
+        if ($this->unfinished->is($address)) {
+            return $this->links->resolved(true, null, '', null);
+        }
         $base = $this->stores->baseUrl($context->getStoreId());
         $host = $this->hostOf($address);
         $url = str_starts_with($address, '/') ? $base . ltrim($address, '/') : $address;
@@ -164,6 +177,9 @@ class AddressLinkKind implements LinkKindInterface
     {
         if ($address === '' || mb_strlen($address) > self::MAX_LENGTH) {
             return false;
+        }
+        if ($this->unfinished->is($address)) {
+            return true;
         }
         foreach (self::ALLOWED as $form) {
             if (preg_match($form, $address) === 1) {

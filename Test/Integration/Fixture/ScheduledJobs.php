@@ -13,12 +13,24 @@ use Hryvinskyi\CategoryAvailability\Cron\RefreshQueued;
 use Hryvinskyi\Clock\Test\Integration\Fixture\FixedUtcTime;
 use Hryvinskyi\MegaMenu\Cron\FollowChanges;
 use Hryvinskyi\MegaMenu\Cron\MarkNightlyRefresh;
+use Hryvinskyi\MegaMenu\Model\Reference\SwitchedOff\SwitchFollower;
+use Hryvinskyi\MegaMenu\Model\Reference\SwitchedOff\SwitchedOffTable;
 use Hryvinskyi\MegaMenu\Model\Stale\StaleMarksInterface;
+use Hryvinskyi\MegaMenu\Model\Tick\DuePublishes;
 use Hryvinskyi\MegaMenu\Model\Tick\DueSwitches;
+use Hryvinskyi\MegaMenu\Model\Tick\FollowNow;
 use Hryvinskyi\MegaMenu\Model\Tick\StalePass;
 use Hryvinskyi\MegaMenu\Model\Tick\Tick;
+use Hryvinskyi\MegaMenu\Model\Version\CurrentRegular;
+use Hryvinskyi\MegaMenu\Model\Version\PublishTime;
+use Hryvinskyi\MegaMenu\Model\Version\Publishing;
+use Hryvinskyi\MegaMenu\Model\Version\ScheduledGoingLive;
+use Hryvinskyi\MegaMenu\Model\Version\ScheduledPublishing;
+use Hryvinskyi\MegaMenu\Model\Write\LiveChange\LiveChangeReactions;
+use Hryvinskyi\MegaMenu\Model\Write\LiveChange\WriteServedStoreViews;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWriter;
 use Hryvinskyi\MegaMenu\Model\Write\PairWriter;
+use Hryvinskyi\MegaMenu\Observer\FollowLiveChange;
 use Magento\Framework\App\ResourceConnection;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\ObjectManager;
@@ -28,17 +40,32 @@ use Magento\TestFramework\ObjectManager;
  *
  * The services that read the time hold the clock they were built with, and the test application keeps one instance
  * of each for every test of the process; the every-minute job is therefore built again, with its writer, each time it
- * runs, so that it reads the clock the test set.
+ * runs, so that it reads the clock the test set. So is the way a change the job announces reaches the writer: a
+ * publish set for a time is written by the listener of the announcement, not by the job itself.
  */
 class ScheduledJobs
 {
     private const BUILT_WITH_A_CLOCK = [
         FollowChanges::class,
+        FollowNow::class,
         Tick::class,
         StalePass::class,
         DueSwitches::class,
+        DuePublishes::class,
+        CurrentRegular::class,
+        Publishing::class,
+        PublishTime::class,
+        ScheduledGoingLive::class,
+        ScheduledPublishing::class,
+        FollowLiveChange::class,
+        LiveChangeReactions::class,
+        WriteServedStoreViews::class,
         MenuWriter::class,
         PairWriter::class,
+        SwitchedOffTable::class,
+        SwitchFollower::class,
+        'Hryvinskyi\MegaMenu\Observer\FollowSwitchingCategory',
+        'Hryvinskyi\MegaMenu\Observer\FollowSwitchingPage',
     ];
 
     /**
@@ -53,10 +80,7 @@ class ScheduledJobs
      */
     public static function tick(): void
     {
-        $objects = self::objects();
-        foreach (self::BUILT_WITH_A_CLOCK as $type) {
-            $objects->removeSharedInstance($type);
-        }
+        self::forgetBuiltWithAClock();
         Objects::get(FollowChanges::class)->execute();
     }
 
@@ -95,6 +119,17 @@ class ScheduledJobs
     }
 
     /**
+     * Follow what this request changed the way the admin does once it answered a person's save; no job runs
+     *
+     * @return void
+     */
+    public static function afterAnAdminSave(): void
+    {
+        self::forgetBuiltWithAClock();
+        Objects::get(FollowNow::class)->run();
+    }
+
+    /**
      * Set the time of the application until the clocks are restored
      *
      * @param string $utc `Y-m-d H:i:s`
@@ -103,10 +138,11 @@ class ScheduledJobs
     public static function at(string $utc): void
     {
         self::$clocks[] = FixedUtcTime::setTo($utc);
+        self::forgetBuiltWithAClock();
     }
 
     /**
-     * Put back the clock the application had before the first time a test set
+     * Put back the clock the application had before the first time a test set, and the services built with it
      *
      * @return void
      */
@@ -116,6 +152,20 @@ class ScheduledJobs
             $clock->restore();
         }
         self::$clocks = [];
+        self::forgetBuiltWithAClock();
+    }
+
+    /**
+     * Drop the services that hold a clock, so the next one asked for is built with the clock in place now
+     *
+     * @return void
+     */
+    private static function forgetBuiltWithAClock(): void
+    {
+        $objects = self::objects();
+        foreach (self::BUILT_WITH_A_CLOCK as $type) {
+            $objects->removeSharedInstance($type);
+        }
     }
 
     /**

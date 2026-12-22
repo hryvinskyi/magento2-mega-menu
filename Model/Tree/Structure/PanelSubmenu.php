@@ -17,8 +17,8 @@ use Hryvinskyi\MegaMenuApi\Api\Tree\SubmenuStructureInterface;
 /**
  * A submenu of columns, opened only from the bar: a panel, or tabs that repeat the columns for each category
  *
- * The container configures one member per value of `sub`, with the wording it is read under and the fields that
- * value requires. A panel starts with one column, which the person then fills and narrows.
+ * The container configures one member per value of `sub`, with the wording it is read under, what an item given it
+ * starts with, and the fields that value requires.
  */
 class PanelSubmenu implements SubmenuStructureInterface
 {
@@ -33,12 +33,14 @@ class PanelSubmenu implements SubmenuStructureInterface
      * @param KindDescriptionFactoryInterface $kinds
      * @param string $code the value of `sub`
      * @param string $label the wording an admin reads, translated where the container reads it
+     * @param SubmenuStartInterface $start
      * @param array<array-key,string> $requiredFields
      */
     public function __construct(
         private readonly KindDescriptionFactoryInterface $kinds,
         private readonly string $code,
         private readonly string $label,
+        private readonly SubmenuStartInterface $start,
         array $requiredFields = []
     ) {
         $this->requiredFields = array_values($requiredFields);
@@ -88,7 +90,7 @@ class PanelSubmenu implements SubmenuStructureInterface
             null,
             $this->requiredFields,
             Place::Panel,
-            [ColumnPart::CODE]
+            $this->start->parts()
         );
     }
 }

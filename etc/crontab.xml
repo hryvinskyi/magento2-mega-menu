@@ -8,13 +8,31 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
-    <group id="default">
+    <group id="hryvinskyi_mega_menu">
+        <job name="hryvinskyi_mega_menu_suggestions" instance="Hryvinskyi\MegaMenu\Model\Suggestion\Worker"
+             method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="hryvinskyi_mega_menu_suggestions_nightly" instance="Hryvinskyi\MegaMenu\Model\Suggestion\Nightly"
+             method="execute">
+            <schedule>20 3 * * *</schedule>
+        </job>
         <job name="hryvinskyi_mega_menu_tick" instance="Hryvinskyi\MegaMenu\Cron\FollowChanges" method="execute">
             <schedule>* * * * *</schedule>
         </job>
         <job name="hryvinskyi_mega_menu_nightly" instance="Hryvinskyi\MegaMenu\Cron\MarkNightlyRefresh"
              method="execute">
             <schedule>40 3 * * *</schedule>
+        </job>
+        <job name="hryvinskyi_mega_menu_click_cleanup" instance="Hryvinskyi\MegaMenu\Model\Click\ClickCleanup"
+             method="execute">
+            <schedule>20 3 * * *</schedule>
+        </job>
+    </group>
+    <group id="hryvinskyi_mega_menu_checks">
+        <job name="hryvinskyi_mega_menu_check_addresses" instance="Hryvinskyi\MegaMenu\Cron\CheckAddresses"
+             method="execute">
+            <schedule>* * * * *</schedule>
         </job>
     </group>
 </config>

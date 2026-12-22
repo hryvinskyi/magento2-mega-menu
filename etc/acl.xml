@@ -18,6 +18,8 @@
                                       sortOrder="10"/>
                             <resource id="Hryvinskyi_MegaMenu::publish" title="Publish and schedule"
                                       translate="title" sortOrder="20"/>
+                            <resource id="Hryvinskyi_MegaMenu::suggestions" title="Answer suggestions"
+                                      translate="title" sortOrder="30"/>
                         </resource>
                     </resource>
                 </resource>

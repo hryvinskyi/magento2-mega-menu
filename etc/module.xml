@@ -22,9 +22,11 @@
             <module name="Magento_Store"/>
             <module name="Magento_Swatches"/>
             <module name="Magento_Theme"/>
+            <module name="Magento_UrlRewrite"/>
             <module name="Hryvinskyi_CategoryAvailability"/>
             <module name="Hryvinskyi_Clock"/>
             <module name="Hryvinskyi_ExpressionTree"/>
+            <module name="Hryvinskyi_Icons"/>
             <module name="Hryvinskyi_MegaMenuApi"/>
         </sequence>
     </module>

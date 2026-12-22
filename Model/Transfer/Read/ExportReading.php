@@ -37,7 +37,12 @@ use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
  * @phpstan-import-type FileMenu from ExportFileReader
  * @phpstan-import-type Survey from ReferenceSurvey
  * @phpstan-import-type Missing from ReferenceSurvey
- * @phpstan-type ReadCampaign array{name: string, startsAt: string, endsAt: string, changes: list<ChangeInterface>}
+ * @phpstan-type ReadCampaign array{
+ *     name: string,
+ *     startsAt: string|null,
+ *     endsAt: string|null,
+ *     changes: list<ChangeInterface>
+ * }
  * @phpstan-type ReadMenu array{
  *     code: string,
  *     name: string,
@@ -82,7 +87,7 @@ class ExportReading
         $read = ['missing' => [], 'known' => [], 'references' => 0];
         $surveys = [];
         foreach ($file as $index => $menu) {
-            $surveys[$index] = $this->survey->survey($menu, $this->menuPath($index), $read);
+            $surveys[$index] = $this->survey->survey($menu, $this->menuPath($index), count($file) > 1, $read);
         }
         $missing = $read['missing'];
         $keep = $this->choices->get(MissingLinkChoice::KeepAddress);
@@ -117,6 +122,10 @@ class ExportReading
                 $menu['name'],
                 $menu['code'],
                 [(string)__('Regular menu'), ...array_column($menu['campaigns'], 'name')],
+                array_column(
+                    array_filter($menu['campaigns'], static fn (array $campaign): bool => $campaign['startsAt'] !== null),
+                    'name'
+                ),
                 count($menu['kids']),
                 count(array_filter($menu['kids'], fn (mixed $part): bool => $this->holdsParts($part))),
                 $surveys[$index]['links'],
@@ -198,7 +207,8 @@ class ExportReading
                 $campaign['changes'],
                 sprintf('%s.%s[%d].%s', $path, F::CAMPAIGNS, $index, F::CHANGES),
                 $decided['references'],
-                $decided['chosen']
+                $decided['chosen'],
+                $tree['order']
             );
             array_push($kept, ...$changes['kept']);
             array_push($placed, ...$changes['placed']);
@@ -235,12 +245,11 @@ class ExportReading
     {
         $links = [];
         foreach ($missing as $key => $link) {
+            $address = isset($offered[$key]) ? $link['address'] : '';
             $links[] = $this->factory->missingLink(
                 $key,
-                $link['kind'],
-                $link['label'],
-                $link['usedIn'],
-                isset($offered[$key]) ? $link['address'] : ''
+                ['address' => $address] + $link,
+                $this->choices->suggested($link['kind'], $address)
             );
         }
 

@@ -86,7 +86,8 @@ class WrittenStoreFake implements
         string $document,
         array $ruleDates,
         ?string $nextChangeAt,
-        string $writtenAt
+        string $writtenAt,
+        array $source = ['regular' => 1, 'effective' => 1, 'revision' => 1]
     ): void {
         $key = self::key($head->getMenuId(), $head->getStoreId());
         $this->calls[] = 'save ' . $key;
@@ -103,9 +104,9 @@ class WrittenStoreFake implements
         ];
     }
 
-    public function touch(int $menuId, int $storeId, ?string $nextChangeAt, string $writtenAt): void
+    public function touch(WrittenHeadInterface $head, ?string $nextChangeAt, string $writtenAt, array $source): void
     {
-        $key = self::key($menuId, $storeId);
+        $key = self::key($head->getMenuId(), $head->getStoreId());
         $this->calls[] = 'touch ' . $key;
         if (isset($this->rows[$key])) {
             $this->rows[$key]['nextChangeAt'] = $nextChangeAt;

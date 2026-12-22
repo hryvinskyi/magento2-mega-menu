@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
 
+use Hryvinskyi\MegaMenu\Model\Catalogue\CatalogueCategoriesInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\FactFactoryInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedCategoriesInterface;
@@ -16,6 +17,7 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\StoreAddressInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\ResourceModel\Category\Collection;
+use Magento\Framework\DB\Select;
 use Magento\Store\Model\StoreManagerInterface;
 
 /**
@@ -24,10 +26,14 @@ use Magento\Store\Model\StoreManagerInterface;
  * The store view's values come from the category collection, which falls back to the default scope for a value not
  * set in the store view; the address comes from the URL rewrite the catalogue generated for the store view. The
  * rows are read from the collection's query as they are, so no category model is loaded.
+ *
+ * A store view names a category in its own words when the catalogue holds a name for the category in that store
+ * view itself, beside the one every store view falls back to.
  */
-class ShownCategories implements SearchedCategoriesInterface
+class ShownCategories implements SearchedCategoriesInterface, CatalogueCategoriesInterface
 {
     private const ADDRESS_WITHOUT_REWRITE = 'catalog/category/view/id/';
+    private const NAME = 'name';
 
     /**
      * @param CategoryCollections $collections
@@ -146,6 +152,52 @@ class ShownCategories implements SearchedCategoriesInterface
     /**
      * @inheritDoc
      */
+    public function every(int $storeId): array
+    {
+        $categories = $this->shownIn($storeId);
+        $this->collections->joinValue($categories, 'is_active', $storeId);
+        $categories->getSelect()->order(['e.level ASC', 'e.position ASC', 'e.entity_id ASC']);
+
+        $base = $this->addresses->baseUrl($storeId);
+        $every = [];
+        foreach ($categories->getConnection()->fetchAll($categories->getSelect()) as $row) {
+            if (is_array($row)) {
+                $every[] = $this->fact($row, $base, $this->rows->int($row, 'is_active') === 1);
+            }
+        }
+
+        return $every;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ownNamed(int $storeId): array
+    {
+        $categories = $this->collections->ofStoreView($storeId);
+        $this->insideRootOf($categories, $storeId);
+        $name = $categories->getAttribute(self::NAME);
+        $link = $categories->getEntity()->getLinkField();
+        $connection = $categories->getConnection();
+        $select = $categories->getSelect()
+            ->reset(Select::COLUMNS)
+            ->columns(['entity_id' => 'e.entity_id'])
+            ->join(
+                ['own' => $name->getBackendTable()],
+                implode(' AND ', [
+                    'own.' . $link . ' = e.' . $link,
+                    $connection->quoteInto('own.attribute_id = ?', (int)$name->getAttributeId()),
+                    $connection->quoteInto('own.store_id = ?', $storeId),
+                ]),
+                []
+            );
+
+        return $this->rows->ints($connection->fetchCol($select));
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function rootOf(int $storeId): int
     {
         $groupId = $this->storeManager->getStore($storeId)->getStoreGroupId();
@@ -162,16 +214,28 @@ class ShownCategories implements SearchedCategoriesInterface
     private function shownIn(int $storeId): Collection
     {
         $categories = $this->collections->ofStoreView($storeId);
-        foreach (['name', 'include_in_menu', 'image'] as $code) {
+        foreach ([self::NAME, 'include_in_menu', 'image'] as $code) {
             $this->collections->joinValue($categories, $code, $storeId);
         }
         $categories->joinUrlRewrite();
+        $this->insideRootOf($categories, $storeId);
+
+        return $categories;
+    }
+
+    /**
+     * Keep the categories below a store view's root category
+     *
+     * @param Collection $categories
+     * @param int $storeId
+     * @return void
+     */
+    private function insideRootOf(Collection $categories, int $storeId): void
+    {
         $categories->addFieldToFilter(
             'path',
             ['like' => Category::TREE_ROOT_ID . '/' . $this->rootOf($storeId) . '/%']
         );
-
-        return $categories;
     }
 
     /**

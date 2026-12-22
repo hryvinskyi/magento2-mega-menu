@@ -9,11 +9,13 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Written\Document;
 
-use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
+use Hryvinskyi\Icons\Api\IconSetInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
@@ -23,6 +25,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenTabInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\ColumnFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Written\DesignFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\LinkFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\PictureFactoryInterface;
@@ -33,9 +36,17 @@ use Hryvinskyi\MegaMenuApi\Api\Written\TabFactoryInterface;
  *
  * The document is the one `DocumentWriter` wrote; a value it left out takes its default. The values are created
  * through the factory ports, so stored names never reach a generated factory inside an array.
+ *
+ * A part's own design is printed into a stylesheet, so only what a design field could hold is read back: names of
+ * up to eight small letters, holding a number, `true`, a colour written `#rrggbb` in small letters or one word of
+ * small letters, or a record of those one level deep. Anything else is left out, and a record left empty with it.
  */
 class DocumentReader
 {
+    private const NAME = '/^[a-z]{1,8}$/D';
+    private const WORD = '/^(#[0-9a-f]{6}|[a-z]+)$/D';
+    private const ICON_SET = '/^[a-z0-9]+(-[a-z0-9]+)*$/D';
+
     /**
      * @param EntryFactoryInterface $writtenEntries
      * @param TabFactoryInterface $writtenTabs
@@ -45,6 +56,7 @@ class DocumentReader
      * @param PictureFactoryInterface $writtenPictures
      * @param WrittenMenuFactoryInterface $menus
      * @param MenuDesignReader $designs
+     * @param DesignFactoryInterface $ownDesigns
      */
     public function __construct(
         private readonly EntryFactoryInterface $writtenEntries,
@@ -54,7 +66,8 @@ class DocumentReader
         private readonly LinkFactoryInterface $writtenLinks,
         private readonly PictureFactoryInterface $writtenPictures,
         private readonly WrittenMenuFactoryInterface $menus,
-        private readonly MenuDesignReader $designs
+        private readonly MenuDesignReader $designs,
+        private readonly DesignFactoryInterface $ownDesigns
     ) {
     }
 
@@ -103,7 +116,8 @@ class DocumentReader
             $this->texts($head['kinds'] ?? null),
             $this->texts($head['tags'] ?? null),
             $this->text($head, 'pictureLoading'),
-            $this->text($head, 'submenuLoading')
+            $this->text($head, 'submenuLoading'),
+            $this->text($head, 'styles')
         );
     }
 
@@ -128,7 +142,8 @@ class DocumentReader
             $this->number($entry, 'n'),
             $this->picture($this->object($entry, 'pic')),
             $this->text($entry, 'sw'),
-            $this->screens($entry)
+            $this->screens($entry),
+            $this->design($this->object($entry, 'ds'))
         );
     }
 
@@ -190,7 +205,8 @@ class DocumentReader
             $this->number($column, 'w') ?? 12,
             $widths,
             $this->screens($column),
-            array_map($this->block(...), $this->objects($column, 'blocks'))
+            array_map($this->block(...), $this->objects($column, 'blocks')),
+            $this->design($this->object($column, 'ds'))
         );
     }
 
@@ -215,8 +231,80 @@ class DocumentReader
             $this->link($this->object($block, 'link')),
             $this->values($this->object($block, 'values') ?? []),
             $this->screens($block),
-            $this->texts($block['tags'] ?? null)
+            $this->texts($block['tags'] ?? null),
+            $this->design($this->object($block, 'ds'))
         );
+    }
+
+    /**
+     * A part's own design
+     *
+     * @param array<array-key,mixed>|null $design
+     * @return WrittenDesignInterface|null
+     */
+    private function design(?array $design): ?WrittenDesignInterface
+    {
+        if ($design === null) {
+            return null;
+        }
+        $icon = $this->text($design, 'ic');
+        $set = $this->text($design, 'set');
+
+        return $this->ownDesigns->design(
+            $this->designValues($this->object($design, 'v') ?? []),
+            preg_match(IconSetInterface::NAME_PATTERN, $icon) === 1 ? $icon : '',
+            $this->picture($this->object($design, 'pic')),
+            $this->text($design, 'at') === WrittenDesignInterface::ICON_ABOVE
+                ? WrittenDesignInterface::ICON_ABOVE
+                : WrittenDesignInterface::ICON_BEFORE,
+            preg_match(self::ICON_SET, $set) === 1 ? $set : ''
+        );
+    }
+
+    /**
+     * The values of a design a field could hold; a record is read one level deep and left out when it is empty
+     *
+     * @param array<array-key,mixed> $stored
+     * @return array<string, int|bool|string|array<string, int|bool|string>>
+     */
+    private function designValues(array $stored): array
+    {
+        $scalars = $this->designRecord($stored);
+        $values = [];
+        foreach ($stored as $name => $value) {
+            if (isset($scalars[$name])) {
+                $values[(string)$name] = $scalars[$name];
+                continue;
+            }
+            $named = preg_match(self::NAME, (string)$name) === 1;
+            $record = $named && is_array($value) ? $this->designRecord($value) : [];
+            if ($record !== []) {
+                $values[(string)$name] = $record;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * The values of a design, or of one of its records, that are not records themselves
+     *
+     * @param array<array-key,mixed> $stored
+     * @return array<string, int|bool|string>
+     */
+    private function designRecord(array $stored): array
+    {
+        $values = [];
+        foreach ($stored as $name => $value) {
+            if (!is_string($name) || preg_match(self::NAME, $name) !== 1) {
+                continue;
+            }
+            if (is_int($value) || $value === true || (is_string($value) && preg_match(self::WORD, $value) === 1)) {
+                $values[$name] = $value;
+            }
+        }
+
+        return $values;
     }
 
     /**

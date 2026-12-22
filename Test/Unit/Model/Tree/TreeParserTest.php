@@ -21,17 +21,23 @@ class TreeParserTest extends TestCase
 {
     private const STORED_MENU = <<<'JSON'
 {"v": 1, "kids": [
-  {"id": "i_new", "k": "item", "t": {"*": "New in", "Outlet_DE": "Neu"}, "link": {"k": "cat", "id": 21}, "sub": "none"},
+  {"id": "i_new", "k": "item", "t": {"*": "New in", "Outlet_DE": "Neu"}, "link": {"k": "cat", "id": 21}, "sub": "none",
+   "ds": {"ic": {"k": "icon", "v": "auto_awesome", "pos": "before"}}},
   {"id": "i_bags", "k": "item", "link": {"k": "cat", "id": 12}, "sub": "mega", "w": "full",
-   "badge": "New", "hl": true, "cond": null, "hide": {"a": {"xs": true, "2xl": true}},
+   "badge": "New", "hl": true, "cond": null,
+   "hide": {"a": {"phone": true, "xs": true, "2xl": true}, "b": {"phone": true}},
+   "ds": {"c": "#ffffff", "bg": "#a13a1c", "ch": "#ffffff", "bgh": "#7d2b13", "px": 16, "r": 999, "fw": 600,
+          "ic": {"k": "img", "v": "wysiwyg/bags.jpg", "pos": "above"}, "panel": {"bg": "#fbf8f3", "gap": 16}},
    "kids": [
      {"id": "c_b1", "k": "col", "w": 3, "bw": {"a": {"l": 4, "xl": 3}}, "hide": {"a": {"xl": true}},
+      "ds": {"bg": "#f3eee6", "px": 16, "py": 16, "r": 6, "line": true},
       "kids": [{"id": "b_care", "k": "links", "t": {"*": "Looking after it", "de": "Pflege"},
                 "kids": [{"id": "l_care", "k": "link", "link": {"k": "cms", "id": "care-guide"}}]}]}
    ]},
   {"id": "i_women", "k": "item", "link": {"k": "cat", "id": 3}, "sub": "tabs", "src": {"k": "cat", "id": 3},
    "kids": [{"id": "c_t1", "k": "col", "w": 12, "kids": []}]},
-  {"id": "g_top", "k": "cats", "root": {"k": "root"}, "rest": true, "depth": 2, "sort": "pos", "hideEmpty": true}
+  {"id": "g_top", "k": "cats", "root": {"k": "root"}, "rest": true, "depth": 2, "sort": "pos", "hideEmpty": true,
+   "ds": {"c": "#231f1a", "fs": 13, "tt": "caps", "r": 6}}
 ]}
 JSON;
 
@@ -58,6 +64,21 @@ JSON;
             '{"v":1,"kids":[{"id":"i_sale","k":"item","t":{"*":"Größe"},"link":{"k":"url","u":"/sale/größe"},'
             . '"cond":{"type":"mega_menu/combine","aggregator":"all","conditions":[{"type":"customer_group",'
             . '"attribute":null,"operator":"==","value":"4","is_value_processed":null}]},"hide":{"a":{"xs":true}}}]}',
+            $printed
+        );
+    }
+
+    public function testAnEmptiedPartOfAnOwnDesignIsDroppedAndAColourIsKeptInSmallLetters(): void
+    {
+        $parser = F::parser();
+
+        $printed = $parser->print($parser->parse(F::menu([
+            F::item('i_a', ['ds' => ['c' => '', 'panel' => []]]),
+            F::item('i_b', ['ds' => ['ic' => [], 'panel' => ['bg' => '#FBF8F3', 'gap' => null]]]),
+        ])));
+
+        self::assertSame(
+            F::menu([F::item('i_a'), F::item('i_b', ['ds' => ['panel' => ['bg' => '#fbf8f3']]])]),
             $printed
         );
     }

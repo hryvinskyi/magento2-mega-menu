@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenu\Test\Integration\Model\Catalogue;
 use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValueFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValuesReaderInterface;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Objects;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FilterValuesInterface;
 use Magento\Catalog\Model\Product\Visibility;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
@@ -87,6 +88,11 @@ class AttributeValuesReaderTest extends TestCase
             ],
             ['every listed product' => $this->rows($all), 'in stock only' => $this->rows($inStock)]
         );
+
+        $values = Objects::get(FilterValuesInterface::class)
+            ->of(self::DEFAULT_STORE_VIEW, $this->id('category'), 'mm_colour');
+        self::assertNotEmpty($values);
+        self::assertSame(['Rot', 1], [$values[0]->getLabel(), $values[0]->getCount()]);
     }
 
     /**

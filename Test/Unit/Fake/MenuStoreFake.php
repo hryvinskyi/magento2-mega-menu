@@ -71,7 +71,7 @@ class MenuStoreFake implements MenuCreationInterface, MenuRepositoryInterface, T
             'actor' => $actor,
         ];
         $this->menus[$id] = (new MenuFactoryFake())
-            ->menu($id, $code, $name, $place, $storeIds, $design, '2026-12-04 10:00:00', $actor);
+            ->menu($id, $code, $name, $place, $storeIds, '2026-12-04 10:00:00', $actor);
 
         return $id;
     }

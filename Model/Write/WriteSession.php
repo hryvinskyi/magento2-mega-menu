@@ -74,6 +74,19 @@ class WriteSession
     }
 
     /**
+     * Start a catalogue read with counts for switched-off categories in the same batch as the active tree
+     *
+     * @param int $storeId
+     * @param list<int> $categoryIds
+     * @return void
+     */
+    public function startCatalogue(int $storeId, array $categoryIds): void
+    {
+        $this->start([]);
+        $this->read($storeId, $categoryIds);
+    }
+
+    /**
      * The categories an item at the top level of the menu being written links to
      *
      * @return list<int>
@@ -129,25 +142,27 @@ class WriteSession
      * The active categories of a store view, read with their availability the first time a write asks
      *
      * @param int $storeId
+     * @param list<int> $extraIds categories whose counts are needed even outside the active tree
      * @return array<int, list<CategoryFactInterface>> parent ID → its active children
      */
-    private function read(int $storeId): array
+    private function read(int $storeId, array $extraIds = []): array
     {
         if (isset($this->children[$storeId])) {
             return $this->children[$storeId];
         }
         $root = $this->categories->rootOf($storeId);
         $children = $this->categories->below($storeId, $root, self::EVERY_LEVEL);
-        $ids = [$root];
+        $ids = array_fill_keys($extraIds, true);
+        $ids[$root] = true;
         $this->categoriesById[$storeId] = [];
         foreach ($children as $level) {
             foreach ($level as $category) {
-                $ids[] = $category->getId();
+                $ids[$category->getId()] = true;
                 $this->categoriesById[$storeId][$category->getId()] = $category;
             }
         }
         $this->children[$storeId] = $children;
-        $this->availability[$storeId] = $this->figures->forCategories($storeId, $ids);
+        $this->availability[$storeId] = $this->figures->forCategories($storeId, array_keys($ids));
 
         return $children;
     }

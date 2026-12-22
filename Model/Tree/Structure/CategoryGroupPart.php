@@ -23,7 +23,8 @@ use Hryvinskyi\MegaMenuApi\Api\Tree\StructuralKindInterface;
  * its category when the menu is written — or in a column, where its kind of block writes it
  *
  * It holds no parts; its fields are a category group's wherever it stands, and so is the description of them. A new
- * group names no category until the person chooses one.
+ * group is whole at once: it holds the subcategories of the store view's root category that have something to buy,
+ * which the person narrows to a category of their own.
  */
 class CategoryGroupPart implements StructuralKindInterface
 {
@@ -33,6 +34,9 @@ class CategoryGroupPart implements StructuralKindInterface
     public const CODE = 'cats';
 
     private const PLACES = [Place::TopLevel, Place::Dropdown, Place::Column];
+
+    /** The category a new group starts with: the store view's root category */
+    private const STARTING_CATEGORY = ['root' => ['k' => 'root']];
 
     /**
      * @param CategoryGroupFields $fields
@@ -104,10 +108,15 @@ class CategoryGroupPart implements StructuralKindInterface
     {
         return $this->kinds->kind(
             self::CODE,
-            (string)__('Subcategories of a category'),
+            (string)__('Category group'),
             CategoryGroupFields::ICON,
             $this->fields->describe(),
-            self::PLACES
+            self::PLACES,
+            null,
+            self::STARTING_CATEGORY + $this->fields->startingBlock(),
+            [],
+            null,
+            $this->fields->describeDesign()
         );
     }
 }

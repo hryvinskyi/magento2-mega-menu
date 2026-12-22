@@ -11,9 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Visit;
 
 use Hryvinskyi\ExpressionTree\Api\Data\ExpressionInterface;
 use Hryvinskyi\ExpressionTree\Api\Exception\InvalidExpressionException;
-use Hryvinskyi\ExpressionTree\Api\ExpressionEvaluatorInterface;
-use Hryvinskyi\ExpressionTree\Api\ExpressionParserInterface;
-use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
+use Hryvinskyi\MegaMenu\Model\Rule\VisitRules;
 use Hryvinskyi\MegaMenuApi\Api\Data\Visit\VisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Psr\Log\LoggerInterface;
@@ -39,17 +37,11 @@ class FailingRules
     private array $logged = [];
 
     /**
-     * @param ExpressionParserInterface $expressions
-     * @param ExpressionEvaluatorInterface $evaluator
-     * @param RuleVocabulary $vocabulary
-     * @param VisitValuesFactoryInterface $values
+     * @param VisitRules $rules
      * @param LoggerInterface $logger
      */
     public function __construct(
-        private readonly ExpressionParserInterface $expressions,
-        private readonly ExpressionEvaluatorInterface $evaluator,
-        private readonly RuleVocabulary $vocabulary,
-        private readonly VisitValuesFactoryInterface $values,
+        private readonly VisitRules $rules,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -63,7 +55,7 @@ class FailingRules
      */
     public function partsOf(WrittenHeadInterface $head, VisitInterface $visit): array
     {
-        $facts = $this->values->facts($visit);
+        $answers = $this->rules->answersOf($visit);
         $failing = [];
         foreach ($head->getRules() as $partId => $stored) {
             $expression = $this->read($stored);
@@ -72,7 +64,7 @@ class FailingRules
                 $failing[] = (string)$partId;
                 continue;
             }
-            if (!$this->evaluator->holds($expression, $facts)) {
+            if (!$this->rules->holds($expression, $answers)) {
                 $failing[] = (string)$partId;
             }
         }
@@ -90,7 +82,7 @@ class FailingRules
     {
         if (!isset($this->read[$stored])) {
             try {
-                $this->read[$stored] = $this->expressions->parse($stored, $this->vocabulary);
+                $this->read[$stored] = $this->rules->read($stored);
             } catch (InvalidExpressionException $e) {
                 $this->read[$stored] = $e;
             }

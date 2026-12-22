@@ -12,12 +12,12 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Rule;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\VisitFixture as V;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WriteFixture as F;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WrittenFactoryFake;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The days on which the answer of a menu's rules can change: the first day a date condition answers differently
- * from the day before
+ * The days on which the answer of a written menu's rules can change: each rule's change days, together
+ *
+ * Which day a date condition names is proven where a single rule is tried.
  */
 class RuleDatesTest extends TestCase
 {
@@ -27,51 +27,37 @@ class RuleDatesTest extends TestCase
     }
 
     /**
-     * @return array<string, array{array<string, string>, list<string>}>
-     */
-    public static function rules(): array
-    {
-        return [
-            'on or after a day names that day' => [['b_1' => self::date('>=', '2026-12-01')], ['2026-12-01']],
-            'before a day names that day' => [['b_1' => self::date('<', '2026-12-01')], ['2026-12-01']],
-            'on or before a day names the day after' => [['b_1' => self::date('<=', '2026-12-21')], ['2026-12-22']],
-            'after the last day of a year names the first of the next' => [
-                ['b_1' => self::date('>', '2026-12-31')],
-                ['2027-01-01'],
-            ],
-            'on a day names that day and the day after' => [
-                ['b_1' => self::date('==', '2026-12-24')],
-                ['2026-12-24', '2026-12-25'],
-            ],
-            'a rule without a date names none' => [
-                ['i_a' => V::stored(V::rule(V::condition('customer_group', '==', '2')))],
-                [],
-            ],
-            'a date condition whose value is no day of the calendar names none' => [
-                ['b_1' => self::date('>=', '2026-02-30')],
-                [],
-            ],
-            'the days of several rules come once each, in calendar order' => [
-                [
-                    'b_1' => self::date('<=', '2026-12-21'),
-                    'b_2' => self::date('>=', '2026-12-01'),
-                    'b_3' => self::date('>=', '2026-12-01'),
-                ],
-                ['2026-12-01', '2026-12-22'],
-            ],
-        ];
-    }
-
-    /**
      * @param array<string, string> $rules
-     * @param list<string> $days
+     * @return list<string>
      */
-    #[DataProvider('rules')]
-    public function testTheDaysARuleNamesAreTheDaysItsAnswerCanChange(array $rules, array $days): void
+    private static function daysOf(array $rules): array
     {
         $head = (new WrittenFactoryFake())
             ->head(7, F::STORE, 'main-menu', 'r1', 'b1', 's1', $rules, false, false, [], [], '', '');
 
-        self::assertSame($days, V::ruleDates()->of($head));
+        return V::ruleDates()->of($head);
+    }
+
+    public function testTheDaysOfSeveralRulesComeOnceEachInCalendarOrder(): void
+    {
+        self::assertSame(
+            ['2026-12-01', '2026-12-22'],
+            self::daysOf([
+                'b_1' => self::date('<=', '2026-12-21'),
+                'b_2' => self::date('>=', '2026-12-01'),
+                'b_3' => self::date('>=', '2026-12-01'),
+            ])
+        );
+    }
+
+    public function testARuleThatNoLongerReadsAsOneAboutAVisitNamesNoDayWhileTheOthersStillDo(): void
+    {
+        self::assertSame(
+            ['2026-12-01'],
+            self::daysOf([
+                'b_gone' => V::stored(V::rule(V::condition('date', '!=', '2026-12-24'))),
+                'b_1' => self::date('>=', '2026-12-01'),
+            ])
+        );
     }
 }

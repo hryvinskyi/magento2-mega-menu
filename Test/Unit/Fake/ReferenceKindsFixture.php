@@ -19,6 +19,7 @@ use Hryvinskyi\MegaMenu\Model\Reference\Kind\RootLinkKind;
 use Hryvinskyi\MegaMenu\Model\Reference\Kind\TabLinkKind;
 use Hryvinskyi\MegaMenu\Model\Reference\LinkKinds;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
+use Hryvinskyi\MegaMenu\Model\Reference\UnfinishedAddress;
 use Hryvinskyi\MegaMenu\Model\Tree\ValuesReader;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 
@@ -50,7 +51,13 @@ class ReferenceKindsFixture
             [12 => 'women/bags'],
             [12 => '/women/bags.html']
         );
-        $pages ??= new PageReaderFake([new PageFact('contact', 'Contact us', self::BASE . 'contact')], ['imprint']);
+        $pages ??= new PageReaderFake(
+            [
+                new PageFact('contact', 'Contact us', self::BASE . 'contact', true),
+                new PageFact('fair', 'Summer fair', self::BASE . 'fair', false),
+            ],
+            ['imprint']
+        );
         $fields = new ReferenceFields();
         $links = new ResolvedLinkFactoryFake();
         $descriptions = new DescriptionFactoryFake();
@@ -59,7 +66,14 @@ class ReferenceKindsFixture
         return new LinkKinds([
             new CategoryLinkKind($fields, $categories, $categories, $links, $descriptions, $descriptions, $searches),
             new PageLinkKind($fields, $pages, $links, $descriptions, $descriptions, $searches),
-            new AddressLinkKind($fields, new StoreAddressFake(self::BASE), $links, $descriptions, $descriptions),
+            new AddressLinkKind(
+                $fields,
+                new UnfinishedAddress(),
+                new StoreAddressFake(self::BASE),
+                $links,
+                $descriptions,
+                $descriptions
+            ),
             new NoLinkKind($fields, $links, $descriptions),
             new RootLinkKind($fields, $categories, $links, $descriptions),
             new TabLinkKind($fields, $links, $descriptions),

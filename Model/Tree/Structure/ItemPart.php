@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
@@ -62,6 +63,7 @@ class ItemPart implements StructuralKindInterface
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
      * @param FieldGroups $groups
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -69,7 +71,8 @@ class ItemPart implements StructuralKindInterface
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
         private readonly CommonFields $common,
-        private readonly FieldGroups $groups
+        private readonly FieldGroups $groups,
+        private readonly DesignFields $design
     ) {
     }
 
@@ -158,7 +161,7 @@ class ItemPart implements StructuralKindInterface
             (string)__('Item'),
             self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Title'), $link),
+                $this->descriptions->titles('t', (string)__('Title'), $link, fallbackField: 'link'),
                 $this->descriptions->reference('link', (string)__('Leads to'), $link, self::LINKS, true),
                 $this->descriptions->choice(
                     self::SUBMENU,
@@ -186,8 +189,26 @@ class ItemPart implements StructuralKindInterface
                 self::SUBMENU => self::DEFAULT_SUBMENU,
             ],
             [],
-            self::SUBMENU
+            self::SUBMENU,
+            $this->design->ofItem(self::SUBMENU, $this->panels())
         );
+    }
+
+    /**
+     * The codes of the shapes of submenu that open a panel
+     *
+     * @return list<string>
+     */
+    private function panels(): array
+    {
+        $panels = [];
+        foreach ($this->submenus->describeAll() as $submenu) {
+            if ($submenu->getPlaceOfChildren() === Place::Panel) {
+                $panels[] = $submenu->getCode();
+            }
+        }
+
+        return $panels;
     }
 
     /**

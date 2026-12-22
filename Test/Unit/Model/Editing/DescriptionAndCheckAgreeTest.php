@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Editing;
 
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\DescriptionFixture;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldType;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
@@ -77,6 +78,78 @@ class DescriptionAndCheckAgreeTest extends TestCase
                 }
             }
         }
+    }
+
+    public function testANewProductsBlockIsWholeAsItsKindStartsItHeadedByTheSourceItShows(): void
+    {
+        $shop = new DescriptionFixture();
+        $kind = $shop->parts->of('products');
+        self::assertNotNull($kind);
+        $starting = $shop->partKind('products')->getStartingValues();
+
+        $kind->check($shop->part('products', $starting), 'p');
+
+        self::assertSame(
+            ['src' => DescriptionFixture::SOURCE, 't' => ['*' => 'Picked by hand']],
+            ['src' => $starting['src'] ?? null, 't' => $starting['t'] ?? null]
+        );
+    }
+
+    public function testANewCategoryGroupIsWholeAsItsKindStartsItHoldingTheTopCategoriesThatHaveProducts(): void
+    {
+        $shop = new DescriptionFixture();
+        $kind = $shop->parts->of('cats');
+        self::assertNotNull($kind);
+        $starting = $shop->partKind('cats')->getStartingValues();
+
+        $kind->check($shop->part('cats', $starting), 'p');
+
+        self::assertSame(
+            ['root' => ['k' => 'root'], 't' => ['*' => 'Categories'], 'hideEmpty' => true],
+            $starting
+        );
+    }
+
+    public function testACategoryGroupIsHeadedOnlyInAColumnBecauseAmongItemsItsCategoriesStandInItsPlace(): void
+    {
+        $shop = new DescriptionFixture();
+
+        self::assertSame(
+            [Place::Column],
+            $shop->field($shop->partKind('cats'), 't')->getShownWhen()?->getPlaces()
+        );
+    }
+
+    public function testANewBlockOfLinksIsHeadedAndWholeAsItsKindStartsIt(): void
+    {
+        $shop = new DescriptionFixture();
+        $kind = $shop->parts->of('links');
+        self::assertNotNull($kind);
+        $starting = $shop->partKind('links')->getStartingValues();
+
+        $kind->check($shop->part('links', $starting), 'p');
+
+        self::assertSame(['t' => ['*' => 'Links']], $starting);
+    }
+
+    public function testANewBannerIsWholeOnceAPictureIsChosenAndSaysSomethingOverIt(): void
+    {
+        $shop = new DescriptionFixture();
+        $kind = $shop->parts->of('banner');
+        self::assertNotNull($kind);
+        $starting = $shop->partKind('banner')->getStartingValues();
+
+        $kind->check(
+            $shop->part('banner', $starting + ['img' => ['file' => 'wysiwyg/a.jpg', 'w' => 280, 'h' => 350]]),
+            'p'
+        );
+
+        $heading = $starting['t'] ?? null;
+        $action = $starting['cta'] ?? null;
+        self::assertIsArray($heading);
+        self::assertIsArray($action);
+        self::assertNotSame('', $heading['*'] ?? '', 'a new banner has a heading');
+        self::assertNotSame('', $action['*'] ?? '', 'a new banner has a call to action');
     }
 
     public function testTheOnlyPlacesAKindsDescriptionNamesAreThePlacesItsOwnKindAcceptsItIn(): void
@@ -254,6 +327,115 @@ class DescriptionAndCheckAgreeTest extends TestCase
         $values['ov'] = [[]];
         $this->expectException(InvalidTreeException::class);
         $kind->check($shop->part('cats', $values), 'p');
+    }
+
+    public function testATitleLeftEmptyStandsInForTheThingAReferenceOfItsOwnKindLeadsTo(): void
+    {
+        $shop = new DescriptionFixture();
+        $standing = [];
+
+        foreach ($shop->descriptions->parts() as $description) {
+            foreach ($description->getFields() as $field) {
+                $named = $field->getFallbackField();
+                if ($named === null) {
+                    continue;
+                }
+                self::assertSame(FieldType::Titles, $field->getType(), 'only a title stands in for a thing');
+                self::assertSame(
+                    FieldType::Reference,
+                    $shop->field($description, $named)->getType(),
+                    'it names a reference of its own kind'
+                );
+                $standing[$description->getCode()] = $named;
+            }
+        }
+        ksort($standing);
+
+        self::assertSame(
+            ['item' => 'link', 'link' => 'link'],
+            $standing,
+            'an item and a link show what they lead to; the heading of a block or a group left empty shows nothing'
+        );
+    }
+
+    public function testEveryFieldOfAKindsOwnDesignAcceptsTheValuesItOffersAndRefusesOneOutsideThem(): void
+    {
+        $shop = new DescriptionFixture();
+        $designed = [];
+
+        foreach ($shop->descriptions->parts() as $description) {
+            $code = $description->getCode();
+            foreach ($description->getDesignFields() as $field) {
+                $place = $shop->placeOf($description, $field);
+                foreach (self::designCases($shop, $field) as [$accepted, $refused, $at]) {
+                    $where = sprintf('"%s" in the place "%s" with %s', $code, $place->value, json_encode($accepted));
+                    self::assertSame($accepted, $shop->designs->check($code, $accepted, $place, 'p'), $where);
+                    try {
+                        $shop->designs->check($code, $refused, $place, 'p');
+                        self::fail(sprintf('"%s" with %s was accepted', $code, json_encode($refused)));
+                    } catch (InvalidTreeException $refusal) {
+                        self::assertSame('p.' . $at, $refusal->getPath(), $where);
+                    }
+                }
+                $designed[$code] = true;
+            }
+        }
+
+        self::assertSame(
+            ['banner', 'cats', 'cms', 'col', 'filter', 'item', 'links', 'products'],
+            self::sorted(array_keys($designed)),
+            'the kinds with a design of their own'
+        );
+    }
+
+    public function testWhatAnItemShowsBesideItsTitleOffersEachIconSetOfTheShopByTheNameAPersonReads(): void
+    {
+        $sets = [];
+        foreach ((new DescriptionFixture())->partKind('item')->getDesignFields() as $record) {
+            foreach ($record->getName() === 'ic' ? $record->getFields() : [] as $field) {
+                foreach ($field->getName() === 'set' ? $field->getChoices() : [] as $choice) {
+                    $sets[$choice->getValue()] = $choice->getLabel();
+                }
+            }
+        }
+
+        self::assertSame(['strokes' => 'Line icons'], $sets);
+    }
+
+    /**
+     * For each value a design field offers: a design holding it, the same design holding a value outside the field,
+     * and the place of that value
+     *
+     * A field inside a record stands beside the values its condition names and its record's required members.
+     *
+     * @return list<array{array<string, mixed>, array<string, mixed>, string}>
+     */
+    private static function designCases(DescriptionFixture $shop, FieldDescriptionInterface $field): array
+    {
+        $name = $field->getName();
+        if ($field->getType() !== FieldType::Record) {
+            return array_map(
+                static fn (mixed $value): array => [[$name => $value], [$name => $shop->outside($field)], $name],
+                $shop->offered($field)
+            );
+        }
+        $cases = [];
+        foreach ($field->getFields() as $member) {
+            $beside = [];
+            foreach ($member->getShownWhen()?->getValues() ?? [] as $sibling => $values) {
+                $beside[$sibling] = $values[0];
+            }
+            $at = $name . '.' . $member->getName();
+            foreach ($shop->offered($member) as $value) {
+                $cases[] = [
+                    [$name => $shop->recordOf($field, [$member->getName() => $value] + $beside)],
+                    [$name => $shop->recordOf($field, [$member->getName() => $shop->outside($member)] + $beside)],
+                    $at,
+                ];
+            }
+        }
+
+        return $cases;
     }
 
     /**

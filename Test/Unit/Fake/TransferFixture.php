@@ -21,9 +21,12 @@ use Hryvinskyi\MegaMenu\Model\Transfer\Choice\MissingLinkChoices;
 use Hryvinskyi\MegaMenu\Model\Transfer\KeptAddress;
 use Hryvinskyi\MegaMenu\Model\Transfer\MenuExport;
 use Hryvinskyi\MegaMenu\Model\Transfer\MenuImport;
+use Hryvinskyi\MegaMenu\Model\Transfer\Read\CampaignPositions;
 use Hryvinskyi\MegaMenu\Model\Transfer\Read\ExportFileReader;
 use Hryvinskyi\MegaMenu\Model\Transfer\Read\ExportReading;
 use Hryvinskyi\MegaMenu\Model\Transfer\Read\ImportedTree;
+use Hryvinskyi\MegaMenu\Model\Transfer\Read\LinkPlace;
+use Hryvinskyi\MegaMenu\Model\Transfer\Read\PartNeeds;
 use Hryvinskyi\MegaMenu\Model\Transfer\Read\ReferenceSurvey;
 use Hryvinskyi\MegaMenu\Model\Transfer\ReferenceWalk;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeParser;
@@ -87,13 +90,14 @@ class TransferFixture
         $kinds = ReferenceKindsFixture::kinds($this->categories);
         $reader = new ValuesReader(new TreeFactoryFake());
         $walk = new ReferenceWalk($kinds, $kinds, $reader);
+        $needs = new PartNeeds(TreeFixture::blockKinds($this->blocks));
 
         return new MenuImport(
             new ExportReading(
                 new ExportFileReader(new MenuCode(), new MenuName(), new MenuDesignReader(new MenuFactoryFake())),
-                new ReferenceSurvey($walk, $kinds, new KeptAddress($kinds, $reader)),
-                new ImportedTree($walk, TreeFixture::blockKinds($this->blocks), $this->parser),
-                new MissingLinkChoices([new LeaveOutChoice(), new KeepAddressChoice()]),
+                new ReferenceSurvey($walk, $kinds, new KeptAddress($kinds, $reader), $needs, new LinkPlace()),
+                new ImportedTree($walk, $needs, $this->parser, new CampaignPositions()),
+                new MissingLinkChoices([new LeaveOutChoice(), new KeepAddressChoice()], ['cms' => true]),
                 new TransferFactoryFake()
             ),
             $this->menus,
@@ -115,7 +119,11 @@ class TransferFixture
 
         return new MenuExport(
             $this->menus,
-            new CopiedTree($this->versions, new CurrentRegular($this->versions, new LiveVersionRule(), $clock)),
+            new CopiedTree(
+                $this->versions,
+                new CurrentRegular($this->versions, new LiveVersionRule(), $clock),
+                new DraftContentFactoryFake()
+            ),
             $this->versions,
             $this->parser,
             new ReferenceWalk($kinds, $kinds, new ValuesReader(new TreeFactoryFake())),

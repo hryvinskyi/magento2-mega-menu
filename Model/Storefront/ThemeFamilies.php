@@ -21,7 +21,7 @@ use Magento\Framework\View\DesignInterface;
  *
  * Filled through the container configuration (argument `families`); a module adds a family with an item of its own,
  * and the item's `sortOrder` decides which family is asked first. A store view's family is the first that matches
- * the theme configured for the store view's storefront.
+ * the theme configured for the store view's storefront, and its breakpoints have the widths of that theme.
  *
  * @api
  */
@@ -35,11 +35,13 @@ class ThemeFamilies implements ThemeFamiliesInterface
     /**
      * @param DesignInterface $design
      * @param ThemeProviderInterface $themes
+     * @param FamilyOfThemeFactoryInterface $familyOfTheme
      * @param array<array-key,ThemeFamilyInterface> $families In the order they are asked
      */
     public function __construct(
         private readonly DesignInterface $design,
         private readonly ThemeProviderInterface $themes,
+        private readonly FamilyOfThemeFactoryInterface $familyOfTheme,
         array $families = []
     ) {
         $this->families = array_values($families);
@@ -51,12 +53,18 @@ class ThemeFamilies implements ThemeFamiliesInterface
     public function ofStore(int $storeId): ?ThemeFamilyInterface
     {
         $theme = $this->themeOf($storeId);
-        if ($theme === null) {
-            return null;
-        }
+
+        return $theme === null ? null : $this->ofTheme($theme);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ofTheme(ThemeInterface $theme): ?ThemeFamilyInterface
+    {
         foreach ($this->families as $family) {
             if ($family->matches($theme)) {
-                return $family;
+                return $this->familyOfTheme->of($family, $theme);
             }
         }
 

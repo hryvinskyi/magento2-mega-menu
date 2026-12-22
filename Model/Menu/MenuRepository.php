@@ -25,13 +25,11 @@ class MenuRepository implements MenuRepositoryInterface
     /**
      * @param ResourceConnection $resource
      * @param MenuFactoryInterface $factory
-     * @param MenuDesignReader $designs
      * @param RowValues $values
      */
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly MenuFactoryInterface $factory,
-        private readonly MenuDesignReader $designs,
         private readonly RowValues $values
     ) {
     }
@@ -67,7 +65,6 @@ class MenuRepository implements MenuRepositoryInterface
      *
      * @param Select $select
      * @return list<MenuInterface>
-     * @throws InvalidDesignException When a stored Design no longer reads
      */
     private function menus(Select $select): array
     {
@@ -89,7 +86,6 @@ class MenuRepository implements MenuRepositoryInterface
                 $this->values->text($row, MenuTables::NAME),
                 $this->values->text($row, MenuTables::PLACE),
                 $storeIds[$this->values->int($row, MenuTables::MENU_ID)] ?? [],
-                $this->designs->readJson($this->values->textOrNull($row, MenuTables::DESIGN)),
                 $this->values->text($row, MenuTables::UPDATED_AT),
                 $this->values->text($row, MenuTables::UPDATED_BY)
             ),

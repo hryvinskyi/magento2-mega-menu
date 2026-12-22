@@ -22,8 +22,9 @@ class WriteContextFactoryFake implements WriteContextFactoryInterface
         int $storeId,
         string $storeCode,
         int $websiteId,
-        ?int $tabCategoryId
+        ?int $tabCategoryId,
+        bool $emptyParts = false
     ): WriteContextInterface {
-        return (new WriteContext())->withData($storeId, $storeCode, $websiteId, $tabCategoryId);
+        return (new WriteContext())->withData($storeId, $storeCode, $websiteId, $tabCategoryId, $emptyParts);
     }
 }

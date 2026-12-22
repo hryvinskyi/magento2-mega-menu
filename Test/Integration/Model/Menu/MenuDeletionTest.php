@@ -59,6 +59,7 @@ class MenuDeletionTest extends TestCase
             $menu->getId(),
             1,
             Menus::parser()->print(Menus::tree(['i_live'])),
+            Menus::design(),
             self::LONG_AGO,
             self::LONG_AGO,
             'admin',

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Visit;
 
+use Hryvinskyi\MegaMenuApi\Api\Rule\VisitFactsInterface;
 use Hryvinskyi\MegaMenuApi\Api\VisitFactInterface;
 
 /**
@@ -16,7 +17,7 @@ use Hryvinskyi\MegaMenuApi\Api\VisitFactInterface;
  *
  * Filled through the container configuration (argument `facts`); a module adds a fact with an item of its own.
  */
-class VisitFacts
+class VisitFacts implements VisitFactsInterface
 {
     /**
      * @var array<string, VisitFactInterface>
@@ -34,10 +35,7 @@ class VisitFacts
     }
 
     /**
-     * Whether a fact has this code
-     *
-     * @param string $code
-     * @return bool
+     * @inheritDoc
      */
     public function has(string $code): bool
     {
@@ -58,9 +56,7 @@ class VisitFacts
     }
 
     /**
-     * Get every fact
-     *
-     * @return list<VisitFactInterface>
+     * @inheritDoc
      */
     public function all(): array
     {

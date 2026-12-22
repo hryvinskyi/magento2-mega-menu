@@ -9,16 +9,17 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Tree\Change;
 
-use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ChangeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 
 /**
- * One thing a campaign's change can do to a part
+ * One thing a campaign's change can do to a tree
  *
  * Operations fill the pool of operations (`ChangeOperations`, argument `operations`), each found by its code, which
- * a stored change names in its `op` field.
+ * a stored change names in its `op` field. Each operation decides for itself when the tree no longer has what its
+ * change needs, and passes the change over then.
  */
 interface ChangeOperationInterface
 {
@@ -40,13 +41,13 @@ interface ChangeOperationInterface
     public function checkArguments(ValuesInterface $arguments, string $path): void;
 
     /**
-     * Apply the change to a part of a tree
+     * Apply a change to a tree
      *
      * @param TreeInterface $tree
-     * @param PartInterface $part a part of the tree
-     * @param ValuesInterface $arguments
-     * @return TreeInterface a new tree; the one given is left as it is
-     * @throws InvalidTreeException When the change would leave the part invalid for its kind
+     * @param ChangeInterface $change a change of this operation
+     * @return TreeInterface a new tree, or the tree given when the change finds nothing to apply to; the tree given
+     *     is left as it is
+     * @throws InvalidTreeException When the change would leave a part invalid for its kind or its place
      */
-    public function apply(TreeInterface $tree, PartInterface $part, ValuesInterface $arguments): TreeInterface;
+    public function apply(TreeInterface $tree, ChangeInterface $change): TreeInterface;
 }

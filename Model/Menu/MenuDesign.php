@@ -28,6 +28,8 @@ class MenuDesign implements MenuDesignInterface
     public const MOBILE = 'mobile';
     public const PICTURES = 'images';
     public const SUBMENUS = 'submenus';
+    public const ACCENT = 'hl';
+    public const BOTTOM_BAR = 'bottom';
 
     /**
      * @var string
@@ -70,6 +72,16 @@ class MenuDesign implements MenuDesignInterface
     private string $submenus = '';
 
     /**
+     * @var string `#rrggbb` in lower case, or '' for the theme's own
+     */
+    private string $accent = '';
+
+    /**
+     * @var bool
+     */
+    private bool $bottomBar = false;
+
+    /**
      * A copy holding these choices
      *
      * @param string $align
@@ -80,6 +92,8 @@ class MenuDesign implements MenuDesignInterface
      * @param string $mobile
      * @param string $pictures
      * @param string $submenus
+     * @param string $accent `#rrggbb` in lower case, or '' for the theme's own
+     * @param bool $bottomBar
      * @return self
      */
     public function withChoices(
@@ -90,7 +104,9 @@ class MenuDesign implements MenuDesignInterface
         string $animation,
         string $mobile,
         string $pictures,
-        string $submenus
+        string $submenus,
+        string $accent,
+        bool $bottomBar
     ): self {
         $copy = clone $this;
         $copy->align = $align;
@@ -101,6 +117,8 @@ class MenuDesign implements MenuDesignInterface
         $copy->mobile = $mobile;
         $copy->pictures = $pictures;
         $copy->submenus = $submenus;
+        $copy->accent = $accent;
+        $copy->bottomBar = $bottomBar;
 
         return $copy;
     }
@@ -172,6 +190,22 @@ class MenuDesign implements MenuDesignInterface
     /**
      * @inheritDoc
      */
+    public function getAccent(): string
+    {
+        return $this->accent;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function hasBottomBar(): bool
+    {
+        return $this->bottomBar;
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function toArray(): array
     {
         return [
@@ -183,6 +217,8 @@ class MenuDesign implements MenuDesignInterface
             self::MOBILE => $this->mobile,
             self::PICTURES => $this->pictures,
             self::SUBMENUS => $this->submenus,
+            self::ACCENT => $this->accent,
+            self::BOTTOM_BAR => $this->bottomBar,
         ];
     }
 }

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Written;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
@@ -79,6 +80,11 @@ class WrittenBlock implements WrittenBlockInterface
     private array $cacheTags = [];
 
     /**
+     * @var WrittenDesignInterface|null
+     */
+    private ?WrittenDesignInterface $design = null;
+
+    /**
      * A copy holding these values
      *
      * @param string $key
@@ -92,6 +98,7 @@ class WrittenBlock implements WrittenBlockInterface
      * @param array<string,string|int|bool|list<int>|list<string>> $values
      * @param array<string,list<string>> $hidden
      * @param list<string> $cacheTags
+     * @param WrittenDesignInterface|null $design
      * @return self
      */
     public function withData(
@@ -105,7 +112,8 @@ class WrittenBlock implements WrittenBlockInterface
         ?WrittenLinkInterface $link,
         array $values,
         array $hidden,
-        array $cacheTags
+        array $cacheTags,
+        ?WrittenDesignInterface $design
     ): self {
         $copy = clone $this;
         $copy->key = $key;
@@ -119,6 +127,7 @@ class WrittenBlock implements WrittenBlockInterface
         $copy->values = $values;
         $copy->hidden = $hidden;
         $copy->cacheTags = $cacheTags;
+        $copy->design = $design;
 
         return $copy;
     }
@@ -209,5 +218,13 @@ class WrittenBlock implements WrittenBlockInterface
     public function getCacheTags(): array
     {
         return $this->cacheTags;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getDesign(): ?WrittenDesignInterface
+    {
+        return $this->design;
     }
 }

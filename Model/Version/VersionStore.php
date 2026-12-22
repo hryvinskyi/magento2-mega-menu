@@ -12,6 +12,8 @@ namespace Hryvinskyi\MegaMenu\Model\Version;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuFactoryInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\LastInsertedId;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
@@ -24,7 +26,8 @@ class VersionStore implements
     DraftStoreInterface,
     RegularStoreInterface,
     CampaignStoreInterface,
-    VersionLookupInterface
+    VersionLookupInterface,
+    ScheduledStoreInterface
 {
     public const TABLE = 'hryvinskyi_mega_menu_version';
     private const VERSION_ID = 'version_id';
@@ -41,18 +44,24 @@ class VersionStore implements
     private const SAVED_BY = 'saved_by';
     private const NOTE = 'note';
     private const REVISION = 'revision';
+    private const DESIGN = 'design';
+    private const PLACEMENT = 'placement';
+    private const APPLIED_AT = 'applied_at';
+    private const RESTORED_FROM = 'restored_from';
 
     /**
      * @param ResourceConnection $resource
      * @param MenuFactoryInterface $factory
      * @param RowValues $values
      * @param LastInsertedId $insertedId
+     * @param StoredPlacement $placements
      */
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly MenuFactoryInterface $factory,
         private readonly RowValues $values,
-        private readonly LastInsertedId $insertedId
+        private readonly LastInsertedId $insertedId,
+        private readonly StoredPlacement $placements
     ) {
     }
 
@@ -75,12 +84,18 @@ class VersionStore implements
     /**
      * @inheritDoc
      */
-    public function insertDraft(int $menuId, string $tree, string $savedAt, string $actor): int
-    {
+    public function insertDraft(
+        int $menuId,
+        string $tree,
+        MenuDesignInterface $design,
+        string $savedAt,
+        string $actor
+    ): int {
         return $this->insert([
             self::MENU_ID => $menuId,
             self::KIND => VersionInterface::KIND_DRAFT,
             self::TREE => $tree,
+            self::DESIGN => $this->designJson($design),
             self::SAVED_AT => $savedAt,
             self::SAVED_BY => $actor,
         ]);
@@ -92,20 +107,44 @@ class VersionStore implements
     public function replaceDraft(
         int $menuId,
         string $tree,
+        MenuDesignInterface $design,
+        string $savedAt,
+        string $actor,
+        int $revision,
+        ?MenuPlacementInterface $placement = null,
+        ?int $restoredFrom = null
+    ): void {
+        $row = [
+            self::TREE => $tree,
+            self::DESIGN => $this->designJson($design),
+            self::SAVED_AT => $savedAt,
+            self::SAVED_BY => $actor,
+            self::REVISION => $revision,
+            self::RESTORED_FROM => $restoredFrom,
+        ];
+        if ($placement !== null) {
+            $row[self::PLACEMENT] = $this->placements->print($placement);
+        }
+        $this->updateDraft($menuId, $row);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function replacePlacement(
+        int $menuId,
+        MenuPlacementInterface $placement,
         string $savedAt,
         string $actor,
         int $revision
     ): void {
-        $this->connection()->update(
-            $this->table(),
-            [
-                self::TREE => $tree,
-                self::SAVED_AT => $savedAt,
-                self::SAVED_BY => $actor,
-                self::REVISION => $revision,
-            ],
-            [self::MENU_ID . ' = ?' => $menuId, self::KIND . ' = ?' => VersionInterface::KIND_DRAFT]
-        );
+        $this->updateDraft($menuId, [
+            self::PLACEMENT => $this->placements->print($placement),
+            self::SAVED_AT => $savedAt,
+            self::SAVED_BY => $actor,
+            self::REVISION => $revision,
+            self::RESTORED_FROM => null,
+        ]);
     }
 
     /**
@@ -115,6 +154,7 @@ class VersionStore implements
         int $menuId,
         int $number,
         string $tree,
+        MenuDesignInterface $design,
         string $liveFrom,
         string $savedAt,
         string $actor,
@@ -125,11 +165,109 @@ class VersionStore implements
             self::KIND => VersionInterface::KIND_REGULAR,
             self::NUMBER => $number,
             self::TREE => $tree,
+            self::DESIGN => $this->designJson($design),
+            self::LIVE_FROM => $liveFrom,
+            self::SAVED_AT => $savedAt,
+            self::SAVED_BY => $actor,
+            self::NOTE => $note,
+            self::APPLIED_AT => $savedAt,
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function insertScheduled(
+        int $menuId,
+        int $number,
+        string $tree,
+        MenuDesignInterface $design,
+        MenuPlacementInterface $placement,
+        string $liveFrom,
+        string $savedAt,
+        string $actor,
+        string $note
+    ): int {
+        return $this->insert([
+            self::MENU_ID => $menuId,
+            self::KIND => VersionInterface::KIND_REGULAR,
+            self::NUMBER => $number,
+            self::TREE => $tree,
+            self::DESIGN => $this->designJson($design),
+            self::PLACEMENT => $this->placements->print($placement),
             self::LIVE_FROM => $liveFrom,
             self::SAVED_AT => $savedAt,
             self::SAVED_BY => $actor,
             self::NOTE => $note,
         ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function pendingOf(int $menuId, string $instant): ?VersionInterface
+    {
+        return $this->first(
+            $this->unapplied()
+                ->where(self::MENU_ID . ' = ?', $menuId)
+                ->where(self::LIVE_FROM . ' > ?', $instant)
+                ->order(self::LIVE_FROM)
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function replaceWaitingPlacement(int $menuId, MenuPlacementInterface $placement): void
+    {
+        $this->connection()->update(
+            $this->table(),
+            [self::PLACEMENT => $this->placements->print($placement)],
+            [
+                self::MENU_ID . ' = ?' => $menuId,
+                self::KIND . ' = ?' => VersionInterface::KIND_REGULAR,
+                self::APPLIED_AT . ' IS NULL',
+                self::PLACEMENT . ' IS NOT NULL',
+            ]
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function deletePending(int $menuId, string $instant): int
+    {
+        return $this->connection()->delete($this->table(), [
+            self::MENU_ID . ' = ?' => $menuId,
+            self::KIND . ' = ?' => VersionInterface::KIND_REGULAR,
+            self::LIVE_FROM . ' > ?' => $instant,
+            self::APPLIED_AT . ' IS NULL',
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dueBy(string $instant, ?int $menuId = null): array
+    {
+        $due = $this->unapplied()->where(self::LIVE_FROM . ' <= ?', $instant);
+        if ($menuId !== null) {
+            $due->where(self::MENU_ID . ' = ?', $menuId);
+        }
+
+        return $this->all($due->order([self::LIVE_FROM, self::VERSION_ID]));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function markApplied(int $versionId, string $appliedAt): bool
+    {
+        return $this->connection()->update(
+            $this->table(),
+            [self::APPLIED_AT => $appliedAt],
+            [self::VERSION_ID . ' = ?' => $versionId, self::APPLIED_AT . ' IS NULL']
+        ) === 1;
     }
 
     /**
@@ -147,10 +285,11 @@ class VersionStore implements
         int $menuId,
         string $name,
         string $changes,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $savedAt,
-        string $actor
+        string $actor,
+        string $note = ''
     ): int {
         return $this->insert([
             self::MENU_ID => $menuId,
@@ -161,6 +300,7 @@ class VersionStore implements
             self::ENDS_AT => $endsAt,
             self::SAVED_AT => $savedAt,
             self::SAVED_BY => $actor,
+            self::NOTE => $note,
         ]);
     }
 
@@ -171,10 +311,12 @@ class VersionStore implements
         int $versionId,
         string $name,
         string $changes,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $savedAt,
-        string $actor
+        string $actor,
+        int $revision,
+        string $note
     ): void {
         $this->connection()->update(
             $this->table(),
@@ -185,6 +327,8 @@ class VersionStore implements
                 self::ENDS_AT => $endsAt,
                 self::SAVED_AT => $savedAt,
                 self::SAVED_BY => $actor,
+                self::REVISION => $revision,
+                self::NOTE => $note,
             ],
             [self::VERSION_ID . ' = ?' => $versionId, self::KIND . ' = ?' => VersionInterface::KIND_CAMPAIGN]
         );
@@ -225,9 +369,25 @@ class VersionStore implements
     }
 
     /**
+     * Update the draft row of a menu
+     *
+     * @param int $menuId
+     * @param array<string,int|string|null> $row
+     * @return void
+     */
+    private function updateDraft(int $menuId, array $row): void
+    {
+        $this->connection()->update(
+            $this->table(),
+            $row,
+            [self::MENU_ID . ' = ?' => $menuId, self::KIND . ' = ?' => VersionInterface::KIND_DRAFT]
+        );
+    }
+
+    /**
      * Insert a row and answer its id
      *
-     * @param array<string,int|string> $row
+     * @param array<string,int|string|null> $row
      * @return int
      */
     private function insert(array $row): int
@@ -236,6 +396,18 @@ class VersionStore implements
         $connection->insert($this->table(), $row);
 
         return $this->insertedId->of($connection);
+    }
+
+    /**
+     * The regular versions, of every menu, that wait to be applied
+     *
+     * @return Select
+     */
+    private function unapplied(): Select
+    {
+        return $this->select()
+            ->where(self::KIND . ' = ?', VersionInterface::KIND_REGULAR)
+            ->where(self::APPLIED_AT . ' IS NULL');
     }
 
     /**
@@ -303,8 +475,23 @@ class VersionStore implements
             $this->values->text($row, self::SAVED_AT),
             $this->values->text($row, self::SAVED_BY),
             $this->values->text($row, self::NOTE),
-            $this->values->int($row, self::REVISION)
+            $this->values->int($row, self::REVISION),
+            $this->values->textOrNull($row, self::DESIGN),
+            $this->values->textOrNull($row, self::PLACEMENT),
+            $this->values->textOrNull($row, self::APPLIED_AT) !== null,
+            $this->values->intOrNull($row, self::RESTORED_FROM)
         );
+    }
+
+    /**
+     * The stored form of a Design
+     *
+     * @param MenuDesignInterface $design
+     * @return string
+     */
+    private function designJson(MenuDesignInterface $design): string
+    {
+        return json_encode($design->toArray(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     /**

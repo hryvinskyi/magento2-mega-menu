@@ -9,8 +9,12 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Editing;
 
+use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\DescriptionFixture;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\ProductSourceFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
+use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,36 +22,86 @@ use PHPUnit\Framework\TestCase;
  */
 class NewPartFromDescriptionTest extends TestCase
 {
-    public function testAnItemGivenASubmenuHoldsThePartsThatSubmenuSaysItStartsWithAndTheMenuIsReadBack(): void
+    /**
+     * What each shape of submenu starts with: each part's kind, its fields as they are read back, and what it holds
+     *
+     * @return array<string, array{string, list<array<string, mixed>>}>
+     */
+    public static function starts(): array
     {
+        $ofItem = ['k' => 'cat', 'id' => DescriptionFixture::ITEM_CATEGORY];
+
+        return [
+            'nothing opens' => ['none', []],
+            'a dropdown lists the subcategories of the item, without those with nothing to buy' => [
+                'drop',
+                [['k' => 'cats', 'root' => $ofItem, 'hideEmpty' => true, 'kids' => []]],
+            ],
+            'a panel lists them in a narrow column that ends with the category itself, beside room for more' => [
+                'mega',
+                [
+                    ['k' => 'col', 'w' => 3, 'kids' => [[
+                        'k' => 'cats',
+                        't' => ['*' => 'Categories'],
+                        'root' => $ofItem,
+                        'hideEmpty' => true,
+                        'viewAll' => true,
+                        'kids' => [],
+                    ]]],
+                    ['k' => 'col', 'w' => 9, 'kids' => []],
+                ],
+            ],
+            'tabs show four products of the open tab, without a heading' => [
+                'tabs',
+                [['k' => 'col', 'w' => 12, 'kids' => [[
+                    'k' => 'products',
+                    'src' => DescriptionFixture::SOURCE,
+                    'cat' => ['k' => 'tab'],
+                    'n' => 4,
+                    'kids' => [],
+                ]]]],
+            ],
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $expected
+     */
+    #[DataProvider('starts')]
+    public function testAnItemGivenASubmenuHoldsWhatThatSubmenuStartsWithAndTheMenuIsReadBack(
+        string $submenu,
+        array $expected
+    ): void {
         $shop = new DescriptionFixture();
-        $item = $shop->partKind('item');
+        $fields = ['sub' => $submenu] + $shop->submenuFields($shop->partKind('item'), $submenu);
+        $kids = $shop->startOf($submenu);
 
-        foreach ($shop->descriptions->submenus() as $submenu) {
-            $fields = ['sub' => $submenu->getCode()];
-            foreach ($submenu->getRequiredFields() as $name) {
-                $fields[$name] = $shop->value($shop->field($item, $name));
-            }
-            $kids = [];
-            foreach ($submenu->getStartingChildren() as $child) {
-                $kids[] = $shop->stored($child);
-            }
-            if ($kids !== []) {
-                $fields['kids'] = $kids;
-            }
+        $tree = $shop->parser->parse(TreeFixture::menu([
+            $shop->stored('item', $kids === [] ? $fields : $fields + ['kids' => $kids]),
+        ]));
 
-            $tree = $shop->parser->parse(TreeFixture::menu([$shop->stored('item', $fields)]));
+        self::assertSame($expected, array_map(self::read(...), $tree->getParts()[0]->getChildren()));
+    }
 
-            $read = $tree->getParts()[0];
-            self::assertSame(
-                $submenu->getStartingChildren(),
-                array_map(
-                    static fn (object $part): string => $part->getKind(),
-                    $read->getChildren()
-                ),
-                sprintf('what an item opening "%s" starts with', $submenu->getCode())
-            );
-        }
+    public function testNewTabsShowTheSourceOfProductsNamedForThemRatherThanTheFirstTheShopHas(): void
+    {
+        $tabs = TreeFixture::submenuStructures(new ProductSources([
+            new ProductSourceFake('picked'),
+            new ProductSourceFake('new'),
+        ]))->get('tabs')->describe();
+
+        self::assertSame('new', $tabs?->getStartingParts()[0]->getParts()[0]->getValues()['src'] ?? null);
+    }
+
+    /**
+     * A part as the engine read it: its kind, its fields and the parts inside it
+     *
+     * @return array<string, mixed>
+     */
+    private static function read(PartInterface $part): array
+    {
+        return ['k' => $part->getKind()] + $part->getValues()->toArray()
+            + ['kids' => array_map(self::read(...), $part->getChildren())];
     }
 
     public function testANewColumnIsTheWholeWidthOfThePanel(): void

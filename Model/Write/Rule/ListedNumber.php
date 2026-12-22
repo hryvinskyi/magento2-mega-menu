@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Write\Rule;
 
+use Hryvinskyi\CategoryAvailability\Api\Data\AvailabilityInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface;
 use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 
@@ -37,8 +38,17 @@ class ListedNumber
      */
     public function of(int $storeId, int $categoryId): int
     {
-        $availability = $this->session->availabilityOf($storeId, $categoryId);
+        return $this->in($this->session->availabilityOf($storeId, $categoryId));
+    }
 
+    /**
+     * The number of products the page of a category lists, given what the category holds
+     *
+     * @param AvailabilityInterface $availability
+     * @return int
+     */
+    public function in(AvailabilityInterface $availability): int
+    {
         return $this->stock->hidesOutOfStock() ? $availability->getInStockCount() : $availability->getListedCount();
     }
 }

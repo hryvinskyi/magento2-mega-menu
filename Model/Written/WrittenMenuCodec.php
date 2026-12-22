@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Written;
 
-use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Written\Document\DocumentReader;
 use Hryvinskyi\MegaMenu\Model\Written\Document\DocumentWriter;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;

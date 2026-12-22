@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Transfer;
 
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TransferFixture as F;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
@@ -23,6 +22,8 @@ use PHPUnit\Framework\TestCase;
  */
 class MenuExportTest extends TestCase
 {
+    private const DESIGN = ['c' => '#ffffff', 'ic' => ['k' => 'img', 'v' => 'wysiwyg/sale.jpg', 'pos' => 'above']];
+
     public function testTheFileStartsWithItsFormatAndWritesEveryReferenceOfTheTreeAndTheChangesPortably(): void
     {
         $export = self::fixture()->export()->export([7]);
@@ -38,7 +39,7 @@ class MenuExportTest extends TestCase
                         'link' => ['k' => 'cat', 'path' => 'women/bags', 'address' => '/women/bags.html']],
                     ['id' => 'i_contact', 'k' => 'item',
                         'link' => ['k' => 'cms', 'id' => 'contact', 'address' => '/contact']],
-                    ['id' => 'i_sale', 'k' => 'item', 'link' => ['k' => 'url', 'u' => '/sale']],
+                    ['id' => 'i_sale', 'k' => 'item', 'link' => ['k' => 'url', 'u' => '/sale'], 'ds' => self::DESIGN],
                 ],
                 [[
                     'name' => 'Black Friday',
@@ -57,6 +58,42 @@ class MenuExportTest extends TestCase
                 self::member($document, 'menus', 0, 'regular', 'kids'),
                 self::member($document, 'menus', 0, 'campaigns'),
             ]
+        );
+    }
+
+    public function testACampaignWithoutDatesIsWrittenWithNeitherDate(): void
+    {
+        $document = json_decode(self::fixture(null, null)->export()->export([7]), true);
+
+        self::assertSame(['name', 'changes'], array_keys((array)self::member($document, 'menus', 0, 'campaigns', 0)));
+    }
+
+    /**
+     * @return array<string, array{string|null, string|null}>
+     */
+    public static function dates(): array
+    {
+        return [
+            'dates' => ['2026-11-27 00:00:00', '2026-11-30 23:59:59'],
+            'no dates' => [null, null],
+        ];
+    }
+
+    #[DataProvider('dates')]
+    public function testACampaignComesBackFromItsOwnExportWithTheDatesItHadOrWithNone(
+        ?string $startsAt,
+        ?string $endsAt
+    ): void {
+        $fixture = self::fixture($startsAt, $endsAt);
+
+        $fixture->import()->import($fixture->export()->export([7]), [], 'admin');
+
+        self::assertSame(
+            [[$startsAt, $endsAt]],
+            array_map(
+                static fn (array $campaign): array => [$campaign['startsAt'], $campaign['endsAt']],
+                $fixture->versions->campaigns
+            )
         );
     }
 
@@ -80,8 +117,10 @@ class MenuExportTest extends TestCase
         self::assertSame($name, self::fixture()->export()->fileName($menuIds));
     }
 
-    private static function fixture(): F
-    {
+    private static function fixture(
+        ?string $campaignStartsAt = '2026-11-27 00:00:00',
+        ?string $campaignEndsAt = '2026-11-30 23:59:59'
+    ): F {
         return new F(
             [],
             [self::menu(7, 'main-menu', 'Main menu'), self::menu(8, 'footer-menu', 'Footer menu')],
@@ -95,7 +134,8 @@ class MenuExportTest extends TestCase
                     TreeFixture::menu([
                         ['id' => 'i_bags', 'k' => 'item', 't' => ['*' => 'Bags'], 'link' => ['k' => 'cat', 'id' => 12]],
                         ['id' => 'i_contact', 'k' => 'item', 'link' => ['k' => 'cms', 'id' => 'contact']],
-                        ['id' => 'i_sale', 'k' => 'item', 'link' => ['k' => 'url', 'u' => '/sale']],
+                        ['id' => 'i_sale', 'k' => 'item', 'link' => ['k' => 'url', 'u' => '/sale'],
+                            'ds' => self::DESIGN],
                     ]),
                     null,
                     '2026-12-01 00:00:00',
@@ -114,8 +154,8 @@ class MenuExportTest extends TestCase
                     null,
                     '[{"op":"set","id":"i_sale","link":{"k":"cat","id":12}}]',
                     null,
-                    '2026-11-27 00:00:00',
-                    '2026-11-30 23:59:59',
+                    $campaignStartsAt,
+                    $campaignEndsAt,
                     '2026-12-01 00:00:00',
                     'admin',
                     ''
@@ -133,7 +173,6 @@ class MenuExportTest extends TestCase
             $name,
             MenuInterface::PLACE_HEADER,
             [1],
-            (new MenuDesignReader(new MenuFactoryFake()))->defaults(),
             '2026-12-01 00:00:00',
             'admin'
         );

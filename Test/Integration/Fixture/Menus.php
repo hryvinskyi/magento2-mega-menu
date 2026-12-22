@@ -11,14 +11,18 @@ namespace Hryvinskyi\MegaMenu\Test\Integration\Fixture;
 
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCreationInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDeletionInterface;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Version\Versions;
 use Hryvinskyi\MegaMenu\Model\Version\VersionStore;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
+use Hryvinskyi\MegaMenuApi\Api\Menu\MenuDesignReaderInterface;
+use Hryvinskyi\MegaMenuApi\Api\Menu\MenuPlacementFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\DraftContentFactoryInterface;
 
 /**
  * The module's stores and contracts as the container builds them, and menus stored through them
@@ -98,7 +102,7 @@ class Menus
         ?TreeInterface $draft = null,
         ?MenuDesignInterface $design = null
     ): MenuInterface {
-        $design ??= Objects::get(MenuDesignReader::class)->defaults();
+        $design ??= self::design();
         $menuId = self::creation()->insert(
             $code,
             $name,
@@ -110,5 +114,44 @@ class Menus
         );
 
         return self::repository()->get($menuId);
+    }
+
+    /**
+     * A Design that differs from a new menu's in the choices given, as they are stored
+     *
+     * @param array<string, mixed> $choices
+     * @return MenuDesignInterface
+     */
+    public static function design(array $choices = []): MenuDesignInterface
+    {
+        return Objects::get(MenuDesignReaderInterface::class)->read($choices);
+    }
+
+    /**
+     * What a save of a draft stores: a tree and a Design, and the placement when one is given
+     *
+     * @param TreeInterface $tree
+     * @param MenuDesignInterface|null $design null for the default Design
+     * @param MenuPlacementInterface|null $placement null to leave the draft's placement as it is
+     * @return DraftContentInterface
+     */
+    public static function content(
+        TreeInterface $tree,
+        ?MenuDesignInterface $design = null,
+        ?MenuPlacementInterface $placement = null
+    ): DraftContentInterface {
+        return Objects::get(DraftContentFactoryInterface::class)->create($tree, $design ?? self::design(), $placement);
+    }
+
+    /**
+     * Where a menu is to be placed and the store views it is to serve
+     *
+     * @param string $place One of MenuInterface's PLACE_* constants
+     * @param list<int> $storeIds
+     * @return MenuPlacementInterface
+     */
+    public static function placement(string $place, array $storeIds): MenuPlacementInterface
+    {
+        return Objects::get(MenuPlacementFactoryInterface::class)->create($place, $storeIds);
     }
 }

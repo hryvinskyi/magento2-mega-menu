@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Catalogue;
 
 /**
- * An enabled CMS page as one store view shows it, immutable
+ * A CMS page of one store view, switched on or not, immutable
  */
 class PageFact implements PageFactInterface
 {
@@ -18,11 +18,13 @@ class PageFact implements PageFactInterface
      * @param string $identifier
      * @param string $title
      * @param string $url
+     * @param bool $active
      */
     public function __construct(
         private readonly string $identifier,
         private readonly string $title,
-        private readonly string $url
+        private readonly string $url,
+        private readonly bool $active
     ) {
     }
 
@@ -40,6 +42,14 @@ class PageFact implements PageFactInterface
     public function getTitle(): string
     {
         return $this->title;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function isActive(): bool
+    {
+        return $this->active;
     }
 
     /**

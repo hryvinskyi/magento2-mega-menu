@@ -30,9 +30,10 @@ use Hryvinskyi\MegaMenuApi\Api\Reference\ReferenceSearchInterface;
 /**
  * A reference to a CMS page by its identifier: `{"k": "cms", "id": "contact"}`
  *
- * It leads to the page under its title, and is not available when no enabled page has the identifier in the store
- * view. The identifier is the same in every shop that has the page, so it travels as it is, with the page's address
- * beside it to be kept where the other shop has no page with the identifier.
+ * It leads to the page under its title. A page that is switched off is not available, and keeps its title and the
+ * address it would have; where no page of the store view has the identifier, the reference leads nowhere. The
+ * identifier is the same in every shop that has the page, so it travels as it is, with the page's address beside it to
+ * be kept where the other shop has no page with the identifier.
  *
  * A person building a menu finds a page by its title, which is why this kind can also be searched; a match names
  * the page's identifier, so two pages of one title are told apart.
@@ -96,7 +97,7 @@ class PageLinkKind implements LinkKindInterface, ReferenceSearchInterface
         }
 
         return $this->links->resolved(
-            true,
+            $page->isActive(),
             $this->links->link($page->getUrl(), false, WrittenLinkInterface::TARGET_CMS_PAGE . $page->getIdentifier()),
             $page->getTitle(),
             null

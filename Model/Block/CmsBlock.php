@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenu\Model\Catalogue\CmsBlockReaderInterface;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
@@ -57,6 +58,7 @@ class CmsBlock implements BlockKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -67,7 +69,8 @@ class CmsBlock implements BlockKindInterface
         private readonly BlockFactoryInterface $written,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design
     ) {
     }
 
@@ -111,7 +114,7 @@ class CmsBlock implements BlockKindInterface
 
         return $this->kinds->block(
             self::CODE,
-            (string)__('A CMS block'),
+            $block,
             self::ICON,
             [
                 $this->descriptions->text(
@@ -119,11 +122,15 @@ class CmsBlock implements BlockKindInterface
                     (string)__('Identifier of the block'),
                     $block,
                     self::IDENTIFIER_LENGTH,
-                    true
+                    true,
+                    help: (string)__('Edited in Content › Blocks, with Page Builder if you use it.')
                 ),
                 $this->descriptions->titles('t', (string)__('Heading'), $block),
                 ...$this->common->whenShown(),
-            ]
+            ],
+            null,
+            [],
+            $this->design->ofBlock(false, false)
         );
     }
 
@@ -158,7 +165,8 @@ class CmsBlock implements BlockKindInterface
             null,
             ['identifier' => $identifier],
             $this->screens->hidden($values, 'hide'),
-            [Block::CACHE_TAG . '_' . $rowId, Block::CACHE_TAG . '_' . $identifier]
+            [Block::CACHE_TAG . '_' . $rowId, Block::CACHE_TAG . '_' . $identifier],
+            null
         );
     }
 }

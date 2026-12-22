@@ -11,15 +11,23 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Write;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenu\Model\Cache\MenuCacheTags;
+use Hryvinskyi\MegaMenu\Model\Schedule\LiveContentInterface;
+use Hryvinskyi\MegaMenu\Model\Schedule\LiveVersionRule;
+use Hryvinskyi\MegaMenu\Model\Schedule\Schedule;
+use Hryvinskyi\MegaMenu\Model\Schedule\Switches;
 use Hryvinskyi\MegaMenu\Model\Write\PairLock;
 use Hryvinskyi\MegaMenu\Model\Write\PairWriter;
 use Hryvinskyi\MegaMenu\Model\Write\PurgedTags;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\LockManagerFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\ScheduleFixture as S;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\SwitchFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\VersionStoreFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\VisitFixture as V;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WriteFixture as F;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WrittenStoreFake;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesign;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
@@ -64,10 +72,16 @@ class PairWriterTest extends TestCase
      */
     private MenuInterface $menu;
 
+    /**
+     * @var MenuDesignInterface The Design of the regular version in effect, whichever instant the writer asks about
+     */
+    private MenuDesignInterface $design;
+
     protected function setUp(): void
     {
         $this->store = new WrittenStoreFake();
         $this->menu = F::menu();
+        $this->design = F::design([]);
     }
 
     /**
@@ -87,13 +101,34 @@ class PairWriterTest extends TestCase
         return TreeFixture::parser()->parse(TreeFixture::menu($kids));
     }
 
-    private function writer(?LockManagerFake $locks = null, ?MenuRepositoryInterface $menus = null): PairWriter
-    {
-        $schedule = $this->createStub(ScheduleInterface::class);
-        $schedule->method('liveTreeAt')->willReturnCallback(
-            fn (int $menuId, string $instant): ?TreeInterface => $this->liveAt[$instant] ?? $this->live
+    /**
+     * The writer over what the test makes live, or over the schedule given
+     *
+     * @param LockManagerFake|null $locks
+     * @param MenuRepositoryInterface|null $menus
+     * @param Schedule|null $schedule
+     * @return PairWriter
+     */
+    private function writer(
+        ?LockManagerFake $locks = null,
+        ?MenuRepositoryInterface $menus = null,
+        ?Schedule $schedule = null
+    ): PairWriter {
+        $live = $this->createStub(LiveContentInterface::class);
+        $live->method('contentAt')->willReturnCallback(
+            function (int $menuId, string $instant): ?array {
+                $tree = $this->liveAt[$instant] ?? $this->live;
+
+                return $tree === null ? null : [
+                    'regularId' => 1,
+                    'version' => S::regular(1, 1, self::FIRST),
+                    'tree' => $tree,
+                    'design' => $this->design,
+                ];
+            }
         );
-        $schedule->method('nextSwitchAfter')->willReturn(self::NEXT_SWITCH);
+        $nextSwitch = $this->createStub(ScheduleInterface::class);
+        $nextSwitch->method('nextSwitchAfter')->willReturn(self::NEXT_SWITCH);
         $clock = $this->createStub(UtcClockInterface::class);
         $clock->method('now')->willReturnCallback(
             fn (): \DateTimeImmutable => new \DateTimeImmutable($this->now, new \DateTimeZone('UTC'))
@@ -105,7 +140,8 @@ class PairWriterTest extends TestCase
         }
 
         return new PairWriter(
-            $schedule,
+            $schedule ?? $nextSwitch,
+            $schedule ?? $live,
             $menus,
             (new F())->builder(),
             $this->store,
@@ -124,9 +160,9 @@ class PairWriterTest extends TestCase
     public static function nothingLive(): array
     {
         return [
-            'a written menu was stored: it is removed and its bar, its submenus and the pages of the store view' => [
+            'a written menu was stored: it is removed, with its bar, submenus, stylesheet and the store view' => [
                 true,
-                ['mgm_7', 'mgm_s_7', 'mgm_h_1'],
+                ['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_1'],
                 [],
             ],
             'none was stored: nothing is cleaned' => [false, [], []],
@@ -214,7 +250,7 @@ class PairWriterTest extends TestCase
 
         self::assertSame(
             [
-                ['mgm_7', 'mgm_s_7', 'mgm_h_1'],
+                ['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_1'],
                 ['Handbags'],
                 ['lock ' . self::LOCK . ' 2', 'unlock ' . self::LOCK],
             ],
@@ -230,9 +266,11 @@ class PairWriterTest extends TestCase
     {
         $this->live = self::tree([self::item('i_a', 'Bags')]);
         $this->menu = F::menu('Winter');
-        // The menu was renamed and its Design changed while this writer waited for the turn of the pair.
+        // The menu was renamed and a version of another Design went live while this writer waited for the turn of
+        // the pair.
         $locks = new LockManagerFake(true, function (): void {
-            $this->menu = F::menu('Spring', F::design([MenuDesign::ALIGN => 'left']));
+            $this->menu = F::menu('Spring');
+            $this->design = F::design([MenuDesign::ALIGN => 'left']);
         });
 
         $this->writer($locks)->write(F::MENU, F::STORE);
@@ -241,6 +279,42 @@ class PairWriterTest extends TestCase
         self::assertSame(
             ['Spring', 'left'],
             [$written->getName(), $written->getDesign()->getAlign()]
+        );
+    }
+
+    public function testWhileACampaignRunsTheMenuIsWrittenWithItsTreeAndTheDesignOfTheRegularVersion(): void
+    {
+        $versions = new VersionStoreFake([
+            S::regular(
+                1,
+                1,
+                '2026-11-01 00:00:00',
+                F::MENU,
+                '{"hl":"#2f5d50"}',
+                TreeFixture::menu([self::item('i_a', 'Bags')])
+            ),
+            S::campaign(
+                2,
+                '2026-11-30 00:00:00',
+                '2026-12-31 00:00:00',
+                F::MENU,
+                '[{"op":"set","id":"i_a","t":{"*":"Sale"}}]'
+            ),
+        ]);
+        $schedule = new Schedule(
+            $versions,
+            $this->createStub(MenuRepositoryInterface::class),
+            new LiveVersionRule(),
+            new Switches(new LiveVersionRule(), new SwitchFactoryFake()),
+            TreeFixture::changes()
+        );
+
+        $this->writer(null, null, $schedule)->write(F::MENU, F::STORE);
+
+        $written = F::codec()->decode($this->store->rows['7:1']['document']);
+        self::assertSame(
+            [['Sale'], '#2f5d50'],
+            [F::titles($written->getEntries()), $written->getDesign()->getAccent()]
         );
     }
 

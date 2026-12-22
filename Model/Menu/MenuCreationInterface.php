@@ -30,7 +30,7 @@ interface MenuCreationInterface
      * @param string $name
      * @param string $place One of the places of a menu
      * @param list<int> $storeIds
-     * @param MenuDesignInterface $design
+     * @param MenuDesignInterface $design The Design the menu's draft starts with
      * @param TreeInterface $draft The tree the menu's draft starts with
      * @param string $actor Who creates it: an admin's user name, or `console`
      * @return int The new menu's id

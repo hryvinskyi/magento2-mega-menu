@@ -139,7 +139,7 @@ class BannerBlockTest extends TestCase
 
         return [
             'an absolute path' => [$picture(['file' => '/etc/passwd']), 'img.file'],
-            'a path that climbs out of its folder' => [$picture(['file' => 'mega_menu/../env.php']), 'img.file'],
+            'a path that climbs out of its folder' => [$picture(['file' => 'wysiwyg/../a.jpg']), 'img.file'],
             'a path outside the folder of the menu' => [$picture(['file' => 'catalog/x.jpg']), 'img.file'],
             'a file that is no picture of an accepted type' => [$picture(['file' => 'mega_menu/x.svg']), 'img.file'],
             'a backslash' => [$picture(['file' => 'mega_menu\\x.jpg']), 'img.file'],
@@ -160,6 +160,16 @@ class BannerBlockTest extends TestCase
         } catch (InvalidTreeException $e) {
             self::assertSame('kids[0].kids[0].kids[0].' . $field, $e->getPath());
         }
+    }
+
+    public function testAPictureFromTheFolderOfTheMediaBrowserIsAccepted(): void
+    {
+        $shop = $this->shop();
+
+        $block = self::written($shop, ['img' => ['file' => 'wysiwyg/a.jpg'] + self::PICTURE]);
+
+        self::assertSame([[F::STORE, 'wysiwyg/a.jpg', 300, 375, '']], $shop->pictures->requests);
+        self::assertSame(PictureWriterFake::url('wysiwyg/a.jpg', 300, 375), $block?->getPicture()?->getUrl());
     }
 
     public function testAPictureOfTheLargestSizeIsAccepted(): void

@@ -14,6 +14,7 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewScopeInterface;
 use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\LinksWriterInterface;
 use Hryvinskyi\MegaMenu\Model\Write\Head\HeadWriter;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
@@ -52,28 +53,36 @@ class MenuBuilder
      * The menu as one store view shows it
      *
      * @param MenuInterface $menu
-     * @param TreeInterface $tree the live tree of the menu
+     * @param TreeInterface $tree the tree the store view is shown
+     * @param MenuDesignInterface $design the Design that tree is shown in
      * @param int $storeId
+     * @param bool $emptyParts whether a column without a block and a block with nothing to show are written too
      * @return WrittenMenuInterface
      * @throws InvalidExpressionException When a display rule the tree holds is not one about a visit
      * @throws \JsonException When a text of the menu cannot be encoded
      */
-    public function build(MenuInterface $menu, TreeInterface $tree, int $storeId): WrittenMenuInterface
-    {
+    public function build(
+        MenuInterface $menu,
+        TreeInterface $tree,
+        MenuDesignInterface $design,
+        int $storeId,
+        bool $emptyParts = false
+    ): WrittenMenuInterface {
         $context = $this->contexts->context(
             $storeId,
             $this->storeViews->codeOf($storeId),
             $this->storeViews->websiteOf($storeId),
-            null
+            null,
+            $emptyParts
         );
         $parts = $tree->getParts();
         $this->session->start($this->barCategories->of($parts, $context));
         $bar = $this->links->entries($parts, $context);
 
         return $this->menus->menu(
-            $this->heads->head($menu, $storeId, $tree, $bar),
+            $this->heads->head($menu, $design, $storeId, $tree, $bar),
             $menu->getName(),
-            $menu->getDesign(),
+            $design,
             $bar
         );
     }

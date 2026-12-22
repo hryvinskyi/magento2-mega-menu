@@ -13,6 +13,8 @@ use Hryvinskyi\MegaMenu\Model\Version\CampaignStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\DraftStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\RegularStoreInterface;
 use Hryvinskyi\MegaMenu\Model\Version\VersionLookupInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 
 /**
@@ -27,17 +29,25 @@ class VersionStoreFake implements
     /**
      * The campaigns inserted, in the order they were inserted
      *
-     * @var list<array{menuId: int, name: string, changes: string, startsAt: string, endsAt: string, savedAt: string,
-     *     actor: string}>
+     * @var list<array{menuId: int, name: string, changes: string, startsAt: string|null, endsAt: string|null,
+     *     savedAt: string, actor: string}>
      */
     public array $campaigns = [];
 
     /**
      * The drafts replaced, in the order they were replaced
      *
-     * @var list<array{menuId: int, tree: string, savedAt: string, actor: string, revision: int}>
+     * @var list<array{menuId: int, tree: string, design: MenuDesignInterface, savedAt: string, actor: string,
+     *     revision: int}>
      */
     public array $replacedDrafts = [];
+
+    /**
+     * The ids of the versions deleted, in the order they were deleted
+     *
+     * @var list<int>
+     */
+    public array $deleted = [];
 
     /**
      * @param list<VersionInterface> $versions versions the table holds before the test
@@ -66,31 +76,51 @@ class VersionStoreFake implements
         return null;
     }
 
-    public function insertDraft(int $menuId, string $tree, string $savedAt, string $actor): int
-    {
+    public function insertDraft(
+        int $menuId,
+        string $tree,
+        MenuDesignInterface $design,
+        string $savedAt,
+        string $actor
+    ): int {
         throw new \LogicException('Not used by these tests.');
     }
 
     public function replaceDraft(
         int $menuId,
         string $tree,
+        MenuDesignInterface $design,
         string $savedAt,
         string $actor,
-        int $revision
+        int $revision,
+        ?MenuPlacementInterface $placement = null,
+        ?int $restoredFrom = null
     ): void {
         $this->replacedDrafts[] = [
             'menuId' => $menuId,
             'tree' => $tree,
+            'design' => $design,
             'savedAt' => $savedAt,
             'actor' => $actor,
             'revision' => $revision,
         ];
     }
 
+    public function replacePlacement(
+        int $menuId,
+        MenuPlacementInterface $placement,
+        string $savedAt,
+        string $actor,
+        int $revision
+    ): void {
+        throw new \LogicException('Not used by these tests.');
+    }
+
     public function insertRegular(
         int $menuId,
         int $number,
         string $tree,
+        MenuDesignInterface $design,
         string $liveFrom,
         string $savedAt,
         string $actor,
@@ -108,10 +138,11 @@ class VersionStoreFake implements
         int $menuId,
         string $name,
         string $changes,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $savedAt,
-        string $actor
+        string $actor,
+        string $note = ''
     ): int {
         $this->campaigns[] = [
             'menuId' => $menuId,
@@ -130,10 +161,12 @@ class VersionStoreFake implements
         int $versionId,
         string $name,
         string $changes,
-        string $startsAt,
-        string $endsAt,
+        ?string $startsAt,
+        ?string $endsAt,
         string $savedAt,
-        string $actor
+        string $actor,
+        int $revision,
+        string $note = ''
     ): void {
         throw new \LogicException('Not used by these tests.');
     }
@@ -145,7 +178,7 @@ class VersionStoreFake implements
 
     public function deleteByIds(array $versionIds): void
     {
-        throw new \LogicException('Not used by these tests.');
+        $this->deleted = [...$this->deleted, ...$versionIds];
     }
 
     public function listOf(int $menuId): array

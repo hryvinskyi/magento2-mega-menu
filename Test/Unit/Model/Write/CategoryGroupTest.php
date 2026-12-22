@@ -72,6 +72,36 @@ class CategoryGroupTest extends TestCase
         self::assertNull($entry->getSubmenu());
     }
 
+    public function testScreensHideEachGeneratedLinkButOnlyTheWrapperOfAColumnGroup(): void
+    {
+        $fields = ['root' => ['k' => 'cat', 'id' => 10], 'hide' => ['a' => ['phone' => true, 'm' => true]]];
+        $entries = $this->shop()->category(20, 10, 'Dresses')->stocked(20)
+            ->category(21, 10, 'Skirts')->stocked(21)
+            ->write([
+                ['id' => 'g_bar', 'k' => 'cats'] + $fields,
+                [
+                    'id' => 'i_women', 'k' => 'item', 'link' => ['k' => 'cat', 'id' => 10], 'sub' => 'mega',
+                    'kids' => [[
+                        'id' => 'c_1', 'k' => 'col', 'w' => 12,
+                        'kids' => [['id' => 'b_group', 'k' => 'cats'] + $fields],
+                    ]],
+                ],
+            ])->getEntries();
+
+        $block = $entries[2]->getSubmenu()?->getColumns()[0]->getBlocks()[0];
+        self::assertNotNull($block);
+        $hidden = ['a' => ['phone', 'm']];
+        self::assertSame(
+            [$hidden, $hidden, $hidden, []],
+            [
+                $entries[0]->getHidden(),
+                $entries[1]->getHidden(),
+                $block->getHidden(),
+                $block->getEntries()[0]->getHidden(),
+            ]
+        );
+    }
+
     public function testAGroupHoldsNoMoreThanItsLimit(): void
     {
         $entries = $this->shop()->write([self::group(['max' => 2])])->getEntries();

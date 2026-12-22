@@ -28,8 +28,13 @@ class WriteContextFactoryAdapter implements WriteContextFactoryInterface
     /**
      * @inheritDoc
      */
-    public function context(int $storeId, string $storeCode, int $websiteId, ?int $tabCategoryId): WriteContextInterface
-    {
-        return $this->contexts->create()->withData($storeId, $storeCode, $websiteId, $tabCategoryId);
+    public function context(
+        int $storeId,
+        string $storeCode,
+        int $websiteId,
+        ?int $tabCategoryId,
+        bool $emptyParts = false
+    ): WriteContextInterface {
+        return $this->contexts->create()->withData($storeId, $storeCode, $websiteId, $tabCategoryId, $emptyParts);
     }
 }

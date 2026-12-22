@@ -127,6 +127,25 @@ class PreparedMenuTest extends TestCase
         self::assertNull($entries[0]['submenu']);
     }
 
+    public function testAnItemAndAColumnThatLostAPartToARuleKeepTheirOwnDesign(): void
+    {
+        $menu = $this->shop()->write([
+            self::item('i_a', ['sub' => 'mega', 'ds' => ['c' => '#ffffff', 'bg' => '#a13a1c'], 'kids' => [
+                self::column('c_1', [
+                    ['id' => 'b_1', 'k' => 'note'],
+                    ['id' => 'b_2', 'k' => 'note', 'cond' => self::wholesaleOnly()],
+                ]) + ['ds' => ['bg' => '#f3eee6']],
+            ]]),
+        ]);
+
+        $entry = self::prepared($menu, self::guest())->getEntries()[0];
+        $column = $entry->getSubmenu()?->getColumns()[0];
+
+        self::assertSame(['i_a', 'c_1', 'b_1'], WrittenDump::keys(self::prepared($menu, self::guest())));
+        self::assertSame(['c' => '#ffffff', 'bg' => '#a13a1c'], $entry->getDesign()?->getValues());
+        self::assertSame(['bg' => '#f3eee6'], $column?->getDesign()?->getValues());
+    }
+
     public function testATabWhoseEveryBlockFailsItsRuleIsKeptForItsOwnLink(): void
     {
         $menu = $this->shop()

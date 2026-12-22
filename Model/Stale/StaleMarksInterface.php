@@ -12,10 +12,11 @@ namespace Hryvinskyi\MegaMenu\Model\Stale;
 /**
  * Why the written menus have to be written again: one mark for each reason, each with a counter
  *
- * Marking is the only thing done in the request that changed something, and it is one statement on the connection of
- * that change, so a mark made inside a transaction that is rolled back goes with it. Every marking raises its
- * reason's counter; the scheduled pass reads the marks before it writes and removes afterwards only the marks that
- * still have the counter it read, so a mark made while it writes stays for the next pass.
+ * Marking is one statement on the connection of the change it is made for, so a mark made inside a transaction that is
+ * rolled back goes with it. Every marking raises its reason's counter; a pass reads the marks before it writes and
+ * removes afterwards only the marks that still have the counter it read, so a mark made while it writes stays for the
+ * next pass. A pass follows a person's change in the admin once the admin has answered, and the every-minute job
+ * whatever is marked then.
  */
 interface StaleMarksInterface
 {

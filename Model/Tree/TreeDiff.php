@@ -32,9 +32,12 @@ class TreeDiff implements TreeDiffInterface
 
     /**
      * @param TreeDifferenceFactoryInterface $factory
+     * @param StoredValueEquality $equality
      */
-    public function __construct(private readonly TreeDifferenceFactoryInterface $factory)
-    {
+    public function __construct(
+        private readonly TreeDifferenceFactoryInterface $factory,
+        private readonly StoredValueEquality $equality
+    ) {
     }
 
     /**
@@ -161,7 +164,7 @@ class TreeDiff implements TreeDiffInterface
             $was = $before[$id]['part'];
             $is = $entry['part'];
             if ($was->getKind() !== $is->getKind()
-                || $this->canonical($was->getValues()->toArray()) !== $this->canonical($is->getValues()->toArray())
+                || !$this->equality->same($was->getValues()->toArray(), $is->getValues()->toArray())
             ) {
                 $ids[] = (string)$id;
             }
@@ -186,24 +189,5 @@ class TreeDiff implements TreeDiffInterface
         }
 
         return $index;
-    }
-
-    /**
-     * A field's value with the names of every object inside it in one order, so equal values compare equal
-     *
-     * @param mixed $value
-     * @return mixed
-     */
-    private function canonical(mixed $value): mixed
-    {
-        if (!is_array($value)) {
-            return $value;
-        }
-        $canonical = array_map(fn (mixed $inner): mixed => $this->canonical($inner), $value);
-        if (!array_is_list($canonical)) {
-            ksort($canonical, SORT_STRING);
-        }
-
-        return $canonical;
     }
 }

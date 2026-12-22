@@ -118,7 +118,7 @@ class AttributeValuesReader implements AttributeValuesReaderInterface
                 ['option_id' => 'value.value', 'products' => 'COUNT(DISTINCT value.entity_id)']
             )
             ->join(
-                ['listed' => $this->listed->select($storeId, $categoryId, $inStockOnly)],
+                ['listed' => $this->listed->select($storeId, [$categoryId], $inStockOnly)],
                 'listed.product_id = value.entity_id',
                 []
             )

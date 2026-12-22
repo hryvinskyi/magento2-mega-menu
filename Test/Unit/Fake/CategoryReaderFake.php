@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
+use Hryvinskyi\MegaMenu\Model\Catalogue\CatalogueCategoriesInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryPathsInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedCategoriesInterface;
@@ -18,12 +19,21 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\ShownCategoriesInterface;
  * A catalogue held in memory: the same categories in every store view, one root; below() lists the active ones
  *
  * A search matches an active category whose name holds the words, whatever their case, and answers them by name.
+ * Every category, active or not, is listed in the order a test gives them.
  */
 class CategoryReaderFake implements
     ShownCategoriesInterface,
     CategoryPathsInterface,
-    SearchedCategoriesInterface
+    SearchedCategoriesInterface,
+    CatalogueCategoriesInterface
 {
+    /**
+     * The IDs of the categories whose name the store view sets itself
+     *
+     * @var list<int>
+     */
+    public array $ownNamed = [];
+
     /**
      * Every path a category was looked up by, in the order it was asked
      *
@@ -111,6 +121,16 @@ class CategoryReaderFake implements
         }
 
         return $names;
+    }
+
+    public function every(int $storeId): array
+    {
+        return array_values($this->categories);
+    }
+
+    public function ownNamed(int $storeId): array
+    {
+        return $this->ownNamed;
     }
 
     public function pathOf(int $categoryId): ?string

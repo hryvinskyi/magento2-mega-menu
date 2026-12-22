@@ -26,6 +26,9 @@ use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
  * fields. The text is decoded whole, with a depth limit, before any part is read; it holds at most 2000 parts in at
  * most 2 MB. Every fault is refused with its place in the document, such as `kids[1].kids[0].w`.
  *
+ * A part's own design, `ds`, is checked apart from the fields its kind checks, against the design fields the kind
+ * describes, and is written as the last of its fields.
+ *
  * Writing puts the identifier and the kind first, then the fields in the order the kind writes them, the children
  * last, with slashes and characters beyond ASCII as they are, so a document read and written again comes back as it
  * was written. A campaign's changes are a list of `{"op": <operation>, "id": <part>, ...arguments}`.
@@ -48,6 +51,7 @@ class TreeParser implements TreeParserInterface
      * @param ChangeOperations $operations
      * @param TreePartsFactoryInterface $partFactory
      * @param TreeChangeFactoryInterface $changeFactory
+     * @param PartDesigns $designs
      */
     public function __construct(
         private readonly PartKinds $kinds,
@@ -55,7 +59,8 @@ class TreeParser implements TreeParserInterface
         private readonly ValuesReader $reader,
         private readonly ChangeOperations $operations,
         private readonly TreePartsFactoryInterface $partFactory,
-        private readonly TreeChangeFactoryInterface $changeFactory
+        private readonly TreeChangeFactoryInterface $changeFactory,
+        private readonly PartDesigns $designs
     ) {
     }
 
@@ -203,7 +208,8 @@ class TreeParser implements TreeParserInterface
         $kind = $this->kinds->of($code)
             ?? throw new InvalidTreeException(__('No kind of part is registered as "%1".', $code), $path . '.k');
         $kids = $entry['kids'] ?? [];
-        unset($entry['id'], $entry['k'], $entry['kids']);
+        $design = $entry[PartDesigns::FIELD] ?? null;
+        unset($entry['id'], $entry['k'], $entry['kids'], $entry[PartDesigns::FIELD]);
         $values = $this->fields->read($entry, $kind, $path);
         $kind->checkPlace($values, $place, $depth, $path);
         if (!is_array($kids) || !array_is_list($kids)) {
@@ -219,7 +225,7 @@ class TreeParser implements TreeParserInterface
         $part = $this->partFactory->part($id, $code, $values, $children);
         $kind->check($part, $path);
 
-        return $part;
+        return $this->designs->withDesign($part, $design, $place, $path);
     }
 
     /**

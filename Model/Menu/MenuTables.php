@@ -22,7 +22,6 @@ class MenuTables
     public const CODE = 'code';
     public const NAME = 'name';
     public const PLACE = 'place';
-    public const DESIGN = 'design';
     public const UPDATED_AT = 'updated_at';
     public const UPDATED_BY = 'updated_by';
     public const STORE_ID = 'store_id';

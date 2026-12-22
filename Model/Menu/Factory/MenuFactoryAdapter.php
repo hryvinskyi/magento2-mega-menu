@@ -47,11 +47,10 @@ class MenuFactoryAdapter implements MenuFactoryInterface
         string $name,
         string $place,
         array $storeIds,
-        MenuDesignInterface $design,
         string $updatedAt,
         string $updatedBy
     ): MenuInterface {
-        return $this->menus->create()->withData($id, $code, $name, $place, $storeIds, $design, $updatedAt, $updatedBy);
+        return $this->menus->create()->withData($id, $code, $name, $place, $storeIds, $updatedAt, $updatedBy);
     }
 
     /**
@@ -65,7 +64,9 @@ class MenuFactoryAdapter implements MenuFactoryInterface
         string $animation,
         string $mobile,
         string $pictures,
-        string $submenus
+        string $submenus,
+        string $accent,
+        bool $bottomBar
     ): MenuDesignInterface {
         return $this->designs->create()->withChoices(
             $align,
@@ -75,7 +76,9 @@ class MenuFactoryAdapter implements MenuFactoryInterface
             $animation,
             $mobile,
             $pictures,
-            $submenus
+            $submenus,
+            $accent,
+            $bottomBar
         );
     }
 
@@ -96,7 +99,11 @@ class MenuFactoryAdapter implements MenuFactoryInterface
         string $savedAt,
         string $savedBy,
         string $note,
-        int $revision
+        int $revision,
+        ?string $design,
+        ?string $placement,
+        bool $applied,
+        ?int $restoredFrom
     ): VersionInterface {
         return $this->versions->create()->withData(
             $id,
@@ -112,7 +119,11 @@ class MenuFactoryAdapter implements MenuFactoryInterface
             $savedAt,
             $savedBy,
             $note,
-            $revision
+            $revision,
+            $design,
+            $placement,
+            $applied,
+            $restoredFrom
         );
     }
 }

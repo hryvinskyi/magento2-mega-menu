@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Write;
 
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceResolversInterface;
-use Hryvinskyi\MegaMenu\Model\Write\Rule\EmptyCategory;
+use Hryvinskyi\MegaMenu\Model\Write\Rule\LinkToEmptyCategory;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\ResolvedLinkInterface;
@@ -32,6 +32,8 @@ use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
  * 3. Its title is the one typed for the store view, else the default one, else the name of what it leads to; a
  *    part that ends with no title is left out.
  * 4. Only then is what opens under it written, so nothing is written for a part that is left out.
+ *
+ * The entry carries the part's own design.
  */
 class LinkedEntryWriter
 {
@@ -41,20 +43,22 @@ class LinkedEntryWriter
     /**
      * @param ReferenceResolversInterface $links
      * @param LeftOutLinksInterface $config
-     * @param EmptyCategory $empty
+     * @param LinkToEmptyCategory $empty
      * @param ShownTitle $titles
      * @param Screens $screens
      * @param Keys $keys
      * @param EntryFactoryInterface $written
+     * @param OwnDesignWriter $designs
      */
     public function __construct(
         private readonly ReferenceResolversInterface $links,
         private readonly LeftOutLinksInterface $config,
-        private readonly EmptyCategory $empty,
+        private readonly LinkToEmptyCategory $empty,
         private readonly ShownTitle $titles,
         private readonly Screens $screens,
         private readonly Keys $keys,
-        private readonly EntryFactoryInterface $written
+        private readonly EntryFactoryInterface $written,
+        private readonly OwnDesignWriter $designs
     ) {
     }
 
@@ -92,7 +96,8 @@ class LinkedEntryWriter
             null,
             null,
             '',
-            $this->screens->hidden($values, 'hide')
+            $this->screens->hidden($values, 'hide'),
+            $this->designs->of($part, $context)
         );
     }
 
@@ -110,14 +115,7 @@ class LinkedEntryWriter
         if (!$resolved->isAvailable()) {
             return $this->config->leavesOutUnavailable() ? null : $resolved;
         }
-        $categoryId = $resolved->getCategoryId();
-        if ($categoryId !== null
-            && $this->config->leavesOutEmpty()
-            && $this->empty->isEmpty($context->getStoreId(), $categoryId)
-        ) {
-            return null;
-        }
 
-        return $resolved;
+        return $this->empty->isLeftOut($resolved, $context->getStoreId()) ? null : $resolved;
     }
 }

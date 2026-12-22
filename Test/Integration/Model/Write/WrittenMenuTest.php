@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Test\Integration\Model\Write;
 
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuCodec;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenStore;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Menus;
@@ -69,7 +68,12 @@ class WrittenMenuTest extends TestCase
     #[Config(self::SHOW_EMPTY_CATEGORIES, 'show')]
     public function testAPublishWritesTheMenuWithTheNamesAndAddressesOfItsStoreViewAndPurgesItsBar(): void
     {
-        $menu = $this->menu([self::DEFAULT_STORE_VIEW]);
+        $menu = Menus::stored(
+            self::CODE,
+            'Main menu',
+            [self::DEFAULT_STORE_VIEW],
+            $this->tree('Inner', ['bg' => '#f3eee6'])
+        );
         $this->cache(self::CACHED_BAR, $this->tags()->ofMenu($menu->getId()));
 
         $this->publish($menu);
@@ -81,6 +85,7 @@ class WrittenMenuTest extends TestCase
             [$bags?->getTitle(), $bags?->getLink()?->getTarget(), $this->cached(self::CACHED_BAR)]
         );
         self::assertStringContainsString('mm-written-bags', (string)$bags?->getLink()?->getUrl());
+        self::assertNotSame('', $written->getHead()->getStylesHash(), 'An own design gives the menu a stylesheet.');
         self::assertSame(
             self::headValues($written->getHead()),
             self::headValues($this->store()->head($menu->getId(), self::DEFAULT_STORE_VIEW)),
@@ -96,6 +101,7 @@ class WrittenMenuTest extends TestCase
         Menus::versionStore()->replaceDraft(
             $menu->getId(),
             Menus::parser()->print($this->tree('Inner, renamed')),
+            Menus::design(),
             '2026-12-01 10:00:00',
             'admin',
             Menus::versions()->draftOf($menu->getId())->getRevision() + 1
@@ -109,6 +115,31 @@ class WrittenMenuTest extends TestCase
             ['kept', false],
             [$this->cached(self::CACHED_BAR), $this->cached(self::CACHED_SUBMENUS)]
         );
+    }
+
+    #[Config(self::SHOW_EMPTY_CATEGORIES, 'show')]
+    public function testAStoreViewIsWrittenWithTheLiveDesignUntilTheDraftWithAnotherIsPublished(): void
+    {
+        $menu = Menus::stored(
+            self::CODE,
+            'Main menu',
+            [self::DEFAULT_STORE_VIEW],
+            $this->tree('Inner'),
+            Menus::design(['hl' => '#2f5d50'])
+        );
+        $this->publish($menu);
+        Menus::versions()->saveDraft(
+            $menu->getId(),
+            Menus::content($this->tree('Inner, renamed'), Menus::design(['hl' => '#7a4b1f'])),
+            'admin'
+        );
+
+        Objects::get(MenuWriterInterface::class)->write($menu->getId(), self::DEFAULT_STORE_VIEW);
+        $beforePublishing = $this->written($menu->getId(), self::DEFAULT_STORE_VIEW)->getDesign()->getAccent();
+        $this->publish($menu);
+        $afterPublishing = $this->written($menu->getId(), self::DEFAULT_STORE_VIEW)->getDesign()->getAccent();
+
+        self::assertSame(['#2f5d50', '#7a4b1f'], [$beforePublishing, $afterPublishing]);
     }
 
     #[Config(self::SHOW_EMPTY_CATEGORIES, 'show')]
@@ -243,7 +274,7 @@ class WrittenMenuTest extends TestCase
             'Placed by hand',
             MenuInterface::PLACE_MANUAL,
             [self::DEFAULT_STORE_VIEW],
-            Objects::get(MenuDesignReader::class)->defaults(),
+            Menus::design(),
             $this->tree('Other inner'),
             'admin'
         );
@@ -252,6 +283,7 @@ class WrittenMenuTest extends TestCase
             $placedByHand,
             2,
             Menus::parser()->print($this->tree('Other inner, renamed')),
+            Menus::design(),
             (string)$published->getLiveFrom(),
             (string)$published->getLiveFrom(),
             'admin',
@@ -284,14 +316,19 @@ class WrittenMenuTest extends TestCase
         return Menus::stored(self::CODE, 'Main menu', $storeIds, $this->tree('Inner'));
     }
 
-    private function tree(string $innerTitle): TreeInterface
+    /**
+     * @param array<string, mixed> $innerDesign the own design of the item inside the dropdown; none when empty
+     */
+    private function tree(string $innerTitle, array $innerDesign = []): TreeInterface
     {
+        $inner = ['id' => 'i_inner', 'k' => 'item', 't' => ['*' => $innerTitle], 'link' => ['k' => 'none']];
+
         return Menus::parser()->parse((string)json_encode(['v' => 1, 'kids' => [[
             'id' => 'i_bags',
             'k' => 'item',
             'link' => ['k' => 'cat', 'id' => $this->id('bags')],
             'sub' => 'drop',
-            'kids' => [['id' => 'i_inner', 'k' => 'item', 't' => ['*' => $innerTitle], 'link' => ['k' => 'none']]],
+            'kids' => [$inner + ($innerDesign === [] ? [] : ['ds' => $innerDesign])],
         ]]]));
     }
 
@@ -352,6 +389,7 @@ class WrittenMenuTest extends TestCase
             'cache tags' => $head->getCacheTags(),
             'pictures' => $head->getPictures(),
             'submenus' => $head->getSubmenus(),
+            'styles' => $head->getStylesHash(),
         ];
     }
 

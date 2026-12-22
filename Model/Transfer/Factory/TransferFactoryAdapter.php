@@ -19,6 +19,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ArrivedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportPreviewInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\MissingLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
 
 /**
  * The values of an import's preview and of the import, from the generated factories: a preview's value is created
@@ -48,26 +49,30 @@ class TransferFactoryAdapter implements TransferFactoryInterface
         string $name,
         string $code,
         array $versionNames,
+        array $datedCampaigns,
         int $barItems,
         int $barItemsWithSubmenu,
         int $links,
         int $linksFound
     ): ImportedMenuInterface {
-        return $this->menus->create()
-            ->withData($name, $code, $versionNames, $barItems, $barItemsWithSubmenu, $links, $linksFound);
+        return $this->menus->create()->withData(
+            $name,
+            $code,
+            $versionNames,
+            $datedCampaigns,
+            $barItems,
+            $barItemsWithSubmenu,
+            $links,
+            $linksFound
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function missingLink(
-        string $key,
-        string $kind,
-        string $label,
-        array $usedIn,
-        string $address
-    ): MissingLinkInterface {
-        return $this->missingLinks->create()->withData($key, $kind, $label, $usedIn, $address);
+    public function missingLink(string $key, array $link, MissingLinkChoice $suggested): MissingLinkInterface
+    {
+        return $this->missingLinks->create()->withData($key, $link, $suggested);
     }
 
     /**

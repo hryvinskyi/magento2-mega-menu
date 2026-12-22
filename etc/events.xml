@@ -19,6 +19,7 @@
          product save and stock change, which is why they are not followed here. -->
     <event name="catalog_category_save_after">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+        <observer name="hryvinskyi_mega_menu_switched_off" instance="Hryvinskyi\MegaMenu\Observer\FollowSwitchingCategory"/>
     </event>
     <event name="catalog_category_delete_after">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
@@ -28,6 +29,7 @@
     </event>
     <event name="cms_page_save_after">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
+        <observer name="hryvinskyi_mega_menu_switched_off" instance="Hryvinskyi\MegaMenu\Observer\FollowSwitchingPage"/>
     </event>
     <event name="cms_page_delete_after">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\MarkCatalogueStale"/>
@@ -43,6 +45,7 @@
          products are shown, the categories' address suffix, the base addresses). -->
     <event name="admin_system_config_changed_section_hryvinskyi_mega_menu">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowOwnSettingsSaved"/>
+        <observer name="hryvinskyi_mega_menu_kept_versions" instance="Hryvinskyi\MegaMenu\Observer\FollowKeepingSettingSaved"/>
     </event>
     <event name="admin_system_config_changed_section_cataloginventory">
         <observer name="hryvinskyi_mega_menu_stale" instance="Hryvinskyi\MegaMenu\Observer\FollowSettingsSaved"/>

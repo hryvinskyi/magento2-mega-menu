@@ -41,9 +41,9 @@ use Magento\TestFramework\Fixture\DbIsolation;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The written menu follows changes of the catalogue made the way the shop makes them, within two runs of the
- * scheduled jobs and without a publish; a change the menu does not print leaves it, and the cached pages, as they
- * were
+ * The written menu follows changes of the catalogue made the way the shop makes them, without a publish: within two
+ * runs of the scheduled jobs, or at once and with no job run after a person's save in the admin; a change the menu
+ * does not print leaves it, and the cached pages, as they were
  *
  * The saves commit, so that the indexers and the platform's signals run after them as they do in the shop; every
  * test removes the menus, the marks and the figures it left.
@@ -222,6 +222,53 @@ class FollowingTheCatalogueTest extends TestCase
                 $afterAStockChangeThatLeftTotesStocked,
                 $this->titles($menu),
                 $this->cachedBar(),
+            ]
+        );
+    }
+
+    #[
+        DataFixture(
+            CategoryFixture::class,
+            ['name' => 'Bags', 'is_anchor' => 1, 'url_key' => 'mm-now-bags%uniqid%'],
+            as: 'bags'
+        ),
+        DataFixture(
+            CategoryFixture::class,
+            ['name' => 'Clutches', 'parent_id' => '$bags.id$', 'position' => 1, 'url_key' => 'mm-now-clutches%uniqid%'],
+            as: 'clutches'
+        ),
+        DataFixture(
+            CategoryFixture::class,
+            ['name' => 'Totes', 'parent_id' => '$bags.id$', 'position' => 2, 'url_key' => 'mm-now-totes%uniqid%'],
+            as: 'totes'
+        ),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$clutches.id$']], as: 'clutch'),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$totes.id$']], as: 'tote'),
+    ]
+    public function testAProductAnAdminTakesOutOfStockTakesItsCategoryOffTheMenuWithNoJobRunAndWithOneWrite(): void
+    {
+        $this->countEverything('bags', 'clutches', 'totes');
+        $menu = $this->publishedGroupOver('bags');
+        $before = $this->titles($menu);
+        $this->cacheTheBar($menu);
+
+        $this->saveStock('clutch', false);
+        ScheduledJobs::afterAnAdminSave();
+        $after = [$this->titles($menu), $this->cachedBar(), ScheduledJobs::marks()];
+        $this->writtenLongAgo($menu);
+        ScheduledJobs::afterAnAdminSave();
+        ScheduledJobs::twoRuns();
+
+        self::assertSame(
+            [
+                'before' => ['Clutches', 'Totes'],
+                'after' => [['Totes'], false, []],
+                'written again with nothing changed' => false,
+            ],
+            [
+                'before' => $before,
+                'after' => $after,
+                'written again with nothing changed' => $this->writtenAt($menu) !== '2000-01-01 00:00:00',
             ]
         );
     }

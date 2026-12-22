@@ -18,6 +18,8 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
  *
  * The hashes have columns of their own; the display rules are a JSON object of part ID → stored rule; the rest of
  * the head is a JSON object of flags. A value missing from a stored row reads as its default.
+ *
+ * @phpstan-import-type Source from WrittenStorageInterface
  */
 class HeadColumns
 {
@@ -43,25 +45,40 @@ class HeadColumns
      * The columns that keep a head
      *
      * @param WrittenHeadInterface $head
+     * @param Source $source
      * @return array<string, string>
      * @throws \JsonException When a display rule cannot be encoded
      */
-    public function columns(WrittenHeadInterface $head): array
+    public function columns(WrittenHeadInterface $head, array $source): array
     {
         return [
             WrittenTable::REVISION => $head->getRevision(),
             WrittenTable::BAR_HASH => $head->getBarHash(),
             WrittenTable::SUBMENUS_HASH => $head->getSubmenusHash(),
+            WrittenTable::STYLES_HASH => $head->getStylesHash(),
             WrittenTable::RULES => json_encode($head->getRules(), self::JSON_FLAGS),
-            WrittenTable::FLAGS => json_encode([
-                self::PAGE_RULES => $head->hasPageRules(),
-                self::SUBMENUS => $head->hasSubmenus(),
-                self::KINDS => $head->getBlockKinds(),
-                self::TAGS => $head->getCacheTags(),
-                self::PICTURE_LOADING => $head->getPictures(),
-                self::SUBMENU_LOADING => $head->getSubmenus(),
-            ], self::JSON_FLAGS),
+            WrittenTable::FLAGS => $this->flags($head, $source),
         ];
+    }
+
+    /**
+     * Keep the versions that supplied the content independent of the content hash.
+     *
+     * @param WrittenHeadInterface $head
+     * @param Source $source
+     * @return string
+     */
+    public function flags(WrittenHeadInterface $head, array $source): string
+    {
+        return json_encode([
+            self::PAGE_RULES => $head->hasPageRules(),
+            self::SUBMENUS => $head->hasSubmenus(),
+            self::KINDS => $head->getBlockKinds(),
+            self::TAGS => $head->getCacheTags(),
+            self::PICTURE_LOADING => $head->getPictures(),
+            self::SUBMENU_LOADING => $head->getSubmenus(),
+            'source' => $source,
+        ], self::JSON_FLAGS);
     }
 
     /**
@@ -90,7 +107,8 @@ class HeadColumns
             $this->texts($flags[self::KINDS] ?? null),
             $this->texts($flags[self::TAGS] ?? null),
             $this->values->text($flags, self::PICTURE_LOADING),
-            $this->values->text($flags, self::SUBMENU_LOADING)
+            $this->values->text($flags, self::SUBMENU_LOADING),
+            $this->values->text($row, WrittenTable::STYLES_HASH)
         );
     }
 

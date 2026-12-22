@@ -12,7 +12,8 @@ namespace Hryvinskyi\MegaMenu\Model\Version;
 use Hryvinskyi\MegaMenuApi\Api\Config\VersionKeepingInterface;
 
 /**
- * Removes the replaced regular versions of a menu beyond the number the shop keeps ("Keep Published Versions")
+ * Removes the replaced regular versions of a menu that go beyond the number of published versions the shop keeps
+ * ("Keep Published Versions")
  */
 class KeptVersions
 {

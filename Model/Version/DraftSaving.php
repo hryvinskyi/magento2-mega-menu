@@ -11,17 +11,22 @@ namespace Hryvinskyi\MegaMenu\Model\Version;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuLockInterface;
+use Hryvinskyi\MegaMenu\Model\Menu\MenuPlacement;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuStampInterface;
+use Hryvinskyi\MegaMenu\Model\Menu\Placing;
 use Hryvinskyi\MegaMenu\Model\Storage\Instant;
 use Hryvinskyi\MegaMenu\Model\Storage\TransactionInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Menu\MenuPlacementInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\MenuRefusedException;
 use Hryvinskyi\MegaMenuApi\Api\Exception\StaleDraftException;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 
 /**
- * Replaces the tree of a menu's draft, against the revision whoever saves read it at
+ * Replaces the tree, the Design and the placement of a menu's draft, against the revision whoever saves read it at
  *
  * Everything happens in one transaction that first locks the menu's row, so two saves of one draft run one after
  * the other: the second reads what the first wrote and is refused, instead of reading the revision before the
@@ -30,7 +35,10 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * which is how the shop's own work — an import, a command — saves one.
  *
  * Nothing a visitor sees changes: a draft is not live, so no written menu is stored again and no cached page is
- * thrown away. Only the menu's stamp follows, recording who changed it and when.
+ * thrown away. Only the menu's stamp follows, recording who changed it and when. A placement the menu cannot have is
+ * refused before anything is stored. A placement waits for publishing like everything else the draft holds, except
+ * on a menu never published: it has nothing live to protect, so it is placed at once in the same transaction, and
+ * it takes no header, which publishing gives it.
  */
 class DraftSaving
 {
@@ -41,6 +49,10 @@ class DraftSaving
      * @param MenuStampInterface $menuStamp
      * @param TreeParserInterface $parser
      * @param UtcClockInterface $clock
+     * @param MenuPlacement $placements What a placement must be
+     * @param RegularStoreInterface $regulars
+     * @param Placing $placing
+     * @param ClosedRequests $requests Goes over the request to publish once the draft it was left on changed
      */
     public function __construct(
         private readonly TransactionInterface $transaction,
@@ -48,7 +60,11 @@ class DraftSaving
         private readonly DraftStoreInterface $drafts,
         private readonly MenuStampInterface $menuStamp,
         private readonly TreeParserInterface $parser,
-        private readonly UtcClockInterface $clock
+        private readonly UtcClockInterface $clock,
+        private readonly MenuPlacement $placements,
+        private readonly RegularStoreInterface $regulars,
+        private readonly Placing $placing,
+        private readonly ClosedRequests $requests
     ) {
     }
 
@@ -56,19 +72,39 @@ class DraftSaving
      * Save a menu's draft
      *
      * @param int $menuId
-     * @param TreeInterface $tree
+     * @param DraftContentInterface $content What the draft is to hold
      * @param string $actor Who saves it
      * @param int|null $revision The revision the caller read the draft at; null to replace it whatever it holds
+     * @param int|null $restoredFrom The number of the published version put back as the draft; null for a save
      * @return VersionInterface The draft, at the revision the next save must name
      * @throws NoSuchEntityException When the menu, or its draft, is not there
      * @throws StaleDraftException When the draft no longer holds the revision given; nothing is stored
+     * @throws MenuRefusedException When the placement is not one the menu can have; nothing is stored
      */
-    public function save(int $menuId, TreeInterface $tree, string $actor, ?int $revision = null): VersionInterface
-    {
-        $stored = $this->parser->print($tree);
+    public function save(
+        int $menuId,
+        DraftContentInterface $content,
+        string $actor,
+        ?int $revision = null,
+        ?int $restoredFrom = null
+    ): VersionInterface {
+        $stored = $this->parser->print($content->getTree());
+        $design = $content->getDesign();
+        $placement = $content->getPlacement();
+        if ($placement !== null) {
+            $this->placements->check($placement->getPlace(), $placement->getStoreIds());
+        }
 
         return $this->transaction->run(
-            fn (): VersionInterface => $this->saveLocked($menuId, $stored, $actor, $revision)
+            fn (): VersionInterface => $this->saveLocked(
+                $menuId,
+                $stored,
+                $design,
+                $placement,
+                $actor,
+                $revision,
+                $restoredFrom
+            )
         );
     }
 
@@ -77,14 +113,24 @@ class DraftSaving
      *
      * @param int $menuId
      * @param string $stored The tree in its stored form
+     * @param MenuDesignInterface $design
+     * @param MenuPlacementInterface|null $placement
      * @param string $actor
      * @param int|null $revision
+     * @param int|null $restoredFrom
      * @return VersionInterface
      * @throws NoSuchEntityException
      * @throws StaleDraftException
      */
-    private function saveLocked(int $menuId, string $stored, string $actor, ?int $revision): VersionInterface
-    {
+    private function saveLocked(
+        int $menuId,
+        string $stored,
+        MenuDesignInterface $design,
+        ?MenuPlacementInterface $placement,
+        string $actor,
+        ?int $revision,
+        ?int $restoredFrom
+    ): VersionInterface {
         if (!$this->menuLocks->lock($menuId)) {
             throw new NoSuchEntityException(__('No menu has the id %1.', $menuId));
         }
@@ -97,11 +143,18 @@ class DraftSaving
         $this->drafts->replaceDraft(
             $menuId,
             $stored,
+            $design,
             $this->clock->now()->format(Instant::FORMAT),
             $actor,
-            $draft->getRevision() + 1
+            $draft->getRevision() + 1,
+            $placement,
+            $restoredFrom
         );
+        if ($placement !== null && $this->regulars->regularsOf($menuId) === []) {
+            $this->placing->apply($menuId, $placement, false, $actor);
+        }
         $this->menuStamp->touch($menuId, $actor);
+        $this->requests->draftReplaced($menuId, $restoredFrom !== null);
 
         return $this->draftOf($menuId);
     }

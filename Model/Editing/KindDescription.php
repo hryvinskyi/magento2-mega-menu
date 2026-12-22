@@ -29,6 +29,11 @@ class KindDescription implements KindDescriptionInterface
     private readonly array $places;
 
     /**
+     * @var list<FieldDescriptionInterface>
+     */
+    private readonly array $designFields;
+
+    /**
      * @var list<string>
      */
     private readonly array $startingChildren;
@@ -43,6 +48,7 @@ class KindDescription implements KindDescriptionInterface
      * @param array<string,mixed> $startingValues
      * @param array<array-key,string> $startingChildren
      * @param string|null $submenuField
+     * @param array<array-key,FieldDescriptionInterface> $designFields
      */
     public function __construct(
         private readonly string $code,
@@ -53,9 +59,11 @@ class KindDescription implements KindDescriptionInterface
         private readonly ?Place $placeOfChildren = null,
         private readonly array $startingValues = [],
         array $startingChildren = [],
-        private readonly ?string $submenuField = null
+        private readonly ?string $submenuField = null,
+        array $designFields = []
     ) {
         $this->fields = array_values($fields);
+        $this->designFields = array_values($designFields);
         $this->places = array_values($places);
         $this->startingChildren = array_values($startingChildren);
     }
@@ -90,6 +98,14 @@ class KindDescription implements KindDescriptionInterface
     public function getFields(): array
     {
         return $this->fields;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getDesignFields(): array
+    {
+        return $this->designFields;
     }
 
     /**

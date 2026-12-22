@@ -43,4 +43,9 @@ class WriteContextFake implements WriteContextInterface
     {
         return $this->tabCategoryId;
     }
+
+    public function keepsEmptyParts(): bool
+    {
+        return false;
+    }
 }

@@ -37,14 +37,15 @@ interface FactFactoryInterface
     ): CategoryFactInterface;
 
     /**
-     * An enabled CMS page as one store view shows it
+     * A CMS page of one store view, switched on or not
      *
      * @param string $identifier
      * @param string $title
      * @param string $url
+     * @param bool $active
      * @return PageFactInterface
      */
-    public function page(string $identifier, string $title, string $url): PageFactInterface;
+    public function page(string $identifier, string $title, string $url, bool $active): PageFactInterface;
 
     /**
      * A value of an attribute that listed products have

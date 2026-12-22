@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Transfer\Read;
 
-use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCode;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuName;
@@ -20,7 +20,6 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidExportException;
 use Hryvinskyi\MegaMenuApi\Api\Exception\MenuRefusedException;
 use Hryvinskyi\MegaMenuApi\Api\Exception\NotAMenuExportException;
 use Hryvinskyi\MegaMenuApi\Api\MenuImportInterface;
-use Magento\Framework\Phrase;
 
 /**
  * Reads the members of an export file strictly; the trees inside are left to the reading of references and the
@@ -35,7 +34,7 @@ use Magento\Framework\Phrase;
  * for a file that is no export, the member it starts with (cut to 64 characters), and nothing else of the file.
  *
  * @phpstan-type FileShape array{menus: list<FileMenu>, shop: string, exportedAt: string}
- * @phpstan-type FileCampaign array{name: string, startsAt: string, endsAt: string, changes: list<mixed>}
+ * @phpstan-type FileCampaign array{name: string, startsAt: string|null, endsAt: string|null, changes: list<mixed>}
  * @phpstan-type FileMenu array{
  *     code: string,
  *     name: string,
@@ -168,7 +167,7 @@ class ExportFileReader
         $place = $this->text($menu, F::PLACE, $path);
         if (!in_array($place, self::PLACES, true)) {
             throw new InvalidExportException(
-                __('A menu is placed in the header or where a person puts it.'),
+                __('A menu in the file is placed neither in the header nor by hand.'),
                 $this->at($path, F::PLACE)
             );
         }
@@ -193,7 +192,7 @@ class ExportFileReader
     }
 
     /**
-     * One campaign of a menu
+     * One campaign of a menu: it has both dates or neither, and a campaign with neither has no dates at all
      *
      * @param mixed $campaign
      * @param string $path
@@ -205,10 +204,14 @@ class ExportFileReader
         $campaign = $this->object($campaign, $path);
         $this->only($campaign, self::CAMPAIGN_MEMBERS, $path);
         $name = $this->name($campaign, $path);
-        $startsAt = $this->instant($campaign, F::STARTS_AT, $path);
-        $endsAt = $this->instant($campaign, F::ENDS_AT, $path);
-        if (strcmp($endsAt, $startsAt) <= 0) {
-            throw new InvalidExportException(__('A campaign ends after it starts.'), $this->at($path, F::ENDS_AT));
+        $dated = array_key_exists(F::STARTS_AT, $campaign) || array_key_exists(F::ENDS_AT, $campaign);
+        $startsAt = $dated ? $this->instant($campaign, F::STARTS_AT, $path) : null;
+        $endsAt = $dated ? $this->instant($campaign, F::ENDS_AT, $path) : null;
+        if ($startsAt !== null && $endsAt !== null && strcmp($endsAt, $startsAt) <= 0) {
+            throw new InvalidExportException(
+                __('A campaign in the file ends before it starts.'),
+                $this->at($path, F::ENDS_AT)
+            );
         }
 
         return [
@@ -233,7 +236,7 @@ class ExportFileReader
             return $this->names->checked($this->text($object, F::NAME, $path));
         } catch (MenuRefusedException) {
             throw new InvalidExportException(
-                __('A name has 1 to %1 characters once the spaces around it are taken off.', MenuName::MAX_LENGTH),
+                __('A name in the file is empty or longer than %1 characters.', MenuName::MAX_LENGTH),
                 $this->at($path, F::NAME)
             );
         }
@@ -271,7 +274,7 @@ class ExportFileReader
         $instant = $this->text($object, $key, $path);
         if (!$this->isInstant($instant)) {
             throw new InvalidExportException(
-                __('An instant is written as year-month-day hours:minutes:seconds.'),
+                __('A date in the file is not written as year-month-day hours:minutes:seconds.'),
                 $this->at($path, $key)
             );
         }

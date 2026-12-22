@@ -51,6 +51,11 @@ class WrittenHead implements WrittenHeadInterface
     private string $submenusHash = '';
 
     /**
+     * @var string
+     */
+    private string $stylesHash = '';
+
+    /**
      * @var array<string, string>
      */
     private array $rules = [];
@@ -101,6 +106,7 @@ class WrittenHead implements WrittenHeadInterface
      * @param list<string> $cacheTags
      * @param string $pictureLoading the menu's own choice of when pictures load; '' as the settings say
      * @param string $submenuLoading the menu's own choice of when submenus load; '' as the settings say
+     * @param string $stylesHash
      * @return self
      */
     public function withData(
@@ -116,7 +122,8 @@ class WrittenHead implements WrittenHeadInterface
         array $blockKinds,
         array $cacheTags,
         string $pictureLoading,
-        string $submenuLoading
+        string $submenuLoading,
+        string $stylesHash
     ): self {
         $copy = clone $this;
         $copy->menuId = $menuId;
@@ -132,6 +139,7 @@ class WrittenHead implements WrittenHeadInterface
         $copy->cacheTags = $cacheTags;
         $copy->pictureLoading = $pictureLoading;
         $copy->submenuLoading = $submenuLoading;
+        $copy->stylesHash = $stylesHash;
 
         return $copy;
     }
@@ -182,6 +190,14 @@ class WrittenHead implements WrittenHeadInterface
     public function getSubmenusHash(): string
     {
         return $this->submenusHash;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getStylesHash(): string
+    {
+        return $this->stylesHash;
     }
 
     /**

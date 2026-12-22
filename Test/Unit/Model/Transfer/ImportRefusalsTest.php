@@ -96,6 +96,14 @@ class ImportRefusalsTest extends TestCase
                 ]])]),
                 'menus[0].campaigns[0].ends_at',
             ],
+            'a campaign with a start and no end' => [
+                F::file([array_replace($menu, ['campaigns' => [array_diff_key($campaign, ['ends_at' => 0])]])]),
+                'menus[0].campaigns[0].ends_at',
+            ],
+            'a campaign with an end and no start' => [
+                F::file([array_replace($menu, ['campaigns' => [array_diff_key($campaign, ['starts_at' => 0])]])]),
+                'menus[0].campaigns[0].starts_at',
+            ],
             'more references than a file may hold' => [
                 F::file([F::menu(array_map(
                     static fn (int $index): array => ['id' => 'i_' . $index, 'k' => 'item', 'link' => ['k' => 'none']],

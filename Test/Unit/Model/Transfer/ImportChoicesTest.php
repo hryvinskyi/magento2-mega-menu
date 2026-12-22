@@ -29,6 +29,7 @@ class ImportChoicesTest extends TestCase
     private const ADDRESS = ['k' => 'url', 'u' => '/women/outlet.html'];
     private const BAGS = ['k' => 'cat', 'path' => 'women/bags', 'address' => '/women/bags.html'];
     private const HOME = ['id' => 'i_home', 'k' => 'item', 'link' => ['k' => 'none']];
+    private const DESIGN = ['bg' => '#a13a1c', 'ic' => ['k' => 'img', 'v' => 'wysiwyg/sale.jpg', 'pos' => 'before']];
 
     /**
      * @return array<string, array{list<array<string,mixed>>, MissingLinkChoice|null, list<array<string,mixed>>}>
@@ -36,6 +37,11 @@ class ImportChoicesTest extends TestCase
     public static function places(): array
     {
         return [
+            'an own design, a picture in it included, arrives as the file holds it' => [
+                [self::HOME + ['ds' => self::DESIGN]],
+                null,
+                [self::HOME + ['ds' => self::DESIGN]],
+            ],
             'an item whose link is left out goes with its submenu' => [
                 [self::item('i_outlet', self::OUTLET, [self::column([self::links([])])]), self::HOME],
                 MissingLinkChoice::LeaveOut,

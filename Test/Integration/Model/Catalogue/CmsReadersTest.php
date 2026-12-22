@@ -17,7 +17,9 @@ use Magento\Cms\Model\Page;
 use Magento\Cms\Model\ResourceModel\Page as PageResource;
 use Magento\Cms\Test\Fixture\Block as BlockFixture;
 use Magento\Cms\Test\Fixture\Page as PageFixture;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Model\AbstractModel;
+use Magento\Store\Model\Store;
 use Magento\Store\Test\Fixture\Store as StoreFixture;
 use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DataFixtureBeforeTransaction;
@@ -36,10 +38,10 @@ class CmsReadersTest extends TestCase
     #[
         DataFixtureBeforeTransaction(StoreFixture::class, as: 'second'),
         DataFixture(PageFixture::class, ['identifier' => 'mm-open', 'title' => 'Open']),
-        DataFixture(PageFixture::class, ['identifier' => 'mm-closed', 'active' => false]),
+        DataFixture(PageFixture::class, ['identifier' => 'mm-closed', 'title' => 'Closed', 'active' => false]),
         DataFixture(PageFixture::class, ['identifier' => 'mm-elsewhere'], as: 'elsewhere'),
     ]
-    public function testAPageIsFoundInAStoreViewOnlyWhenItIsEnabledAndAssignedThere(): void
+    public function testAPageIsFoundInTheStoreViewsItIsAssignedToAndTellsWhetherItIsSwitchedOn(): void
     {
         $this->assignPageTo($this->id('elsewhere'), $this->id('second'));
         $pages = Objects::get(PageReaderInterface::class);
@@ -49,7 +51,10 @@ class CmsReadersTest extends TestCase
         self::assertNotNull($open);
         self::assertSame('Open', $open->getTitle());
         self::assertStringEndsWith('/mm-open', $open->getUrl());
-        self::assertNull($pages->get(self::DEFAULT_STORE_VIEW, 'mm-closed'));
+        self::assertTrue($open->isActive());
+        $closed = $pages->get(self::DEFAULT_STORE_VIEW, 'mm-closed');
+        self::assertNotNull($closed);
+        self::assertSame(['Closed', false], [$closed->getTitle(), $closed->isActive()]);
         self::assertNull($pages->get(self::DEFAULT_STORE_VIEW, 'mm-elsewhere'));
         $there = $pages->get($this->id('second'), 'mm-elsewhere');
         self::assertNotNull($there);
@@ -58,6 +63,23 @@ class CmsReadersTest extends TestCase
             ['a disabled page' => true, 'no page' => false],
             ['a disabled page' => $pages->existsAnywhere('mm-closed'), 'no page' => $pages->existsAnywhere('mm-none')]
         );
+    }
+
+    #[
+        DataFixtureBeforeTransaction(StoreFixture::class, as: 'second'),
+        DataFixture(PageFixture::class, ['identifier' => 'mm-fair', 'title' => 'Fair for all'], as: 'all'),
+        DataFixture(PageFixture::class, ['identifier' => 'mm-there', 'title' => 'There', 'active' => false], as: 'own'),
+    ]
+    public function testOfTwoPagesWithOneIdentifierTheOneThatIsSwitchedOnIsTheStoreViewsPage(): void
+    {
+        $this->assignPageTo($this->id('all'), Store::DEFAULT_STORE_ID);
+        $this->assignPageTo($this->id('own'), $this->id('second'));
+        $this->writeIdentifier($this->id('own'), 'mm-fair');
+
+        $page = Objects::get(PageReaderInterface::class)->get($this->id('second'), 'mm-fair');
+
+        self::assertNotNull($page);
+        self::assertSame(['Fair for all', true], [$page->getTitle(), $page->isActive()]);
     }
 
     #[
@@ -83,6 +105,19 @@ class CmsReadersTest extends TestCase
         self::assertInstanceOf(Page::class, $page);
         $page->setData('store_id', [$storeId]);
         Objects::get(PageResource::class)->save($page);
+    }
+
+    /**
+     * Give a page an identifier another page of its store view has, which a save of the page refuses
+     */
+    private function writeIdentifier(int $pageId, string $identifier): void
+    {
+        $database = Objects::get(ResourceConnection::class);
+        $database->getConnection()->update(
+            $database->getTableName('cms_page'),
+            ['identifier' => $identifier],
+            ['page_id = ?' => $pageId]
+        );
     }
 
     private function id(string $fixture): int

@@ -19,8 +19,13 @@ use Hryvinskyi\MegaMenu\Model\Block\ProductsBlock;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CategoryFact;
 use Hryvinskyi\MegaMenu\Model\Catalogue\PageFact;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\LinkedThings;
+use Hryvinskyi\MegaMenu\Model\Transfer\ReferenceWalk;
+use Hryvinskyi\MegaMenu\Model\Tree\TreeParser;
+use Hryvinskyi\MegaMenu\Model\Tree\ValuesReader;
+use Hryvinskyi\MegaMenu\Model\Picture\PicturePath;
 use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
-use Hryvinskyi\MegaMenu\Model\Menu\InvalidDesignException;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
@@ -31,6 +36,7 @@ use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\PartsAmongLinks;
 use Hryvinskyi\MegaMenu\Model\Write\AmongLinks\TopLevelOnly;
 use Hryvinskyi\MegaMenu\Model\Write\BarCategories;
 use Hryvinskyi\MegaMenu\Model\Write\BarWriter;
+use Hryvinskyi\MegaMenu\Model\Version\StoredPlacement;
 use Hryvinskyi\MegaMenu\Model\Version\Version;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupLinks;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroup\CategoryGroupView;
@@ -50,8 +56,10 @@ use Hryvinskyi\MegaMenu\Model\Write\Head\PartRules;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\LinkedEntryWriter;
 use Hryvinskyi\MegaMenu\Model\Write\MenuBuilder;
+use Hryvinskyi\MegaMenu\Model\Write\OwnDesignWriter;
 use Hryvinskyi\MegaMenu\Model\Write\ReferencedCategory;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\EmptyCategory;
+use Hryvinskyi\MegaMenu\Model\Write\Rule\LinkToEmptyCategory;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ListedNumber;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
@@ -209,9 +217,9 @@ class WriteFixture
         return $this->figures($id, 1, 1, true);
     }
 
-    public function page(string $identifier, string $title): self
+    public function page(string $identifier, string $title, bool $active = true): self
     {
-        $this->pages[] = new PageFact($identifier, $title, ReferenceKindsFixture::BASE . $identifier);
+        $this->pages[] = new PageFact($identifier, $title, ReferenceKindsFixture::BASE . $identifier, $active);
 
         return $this;
     }
@@ -238,10 +246,44 @@ class WriteFixture
      */
     public function write(array $kids): WrittenMenuInterface
     {
+        return $this->writeWith($kids, self::design([]));
+    }
+
+    /**
+     * Write a menu shown in a Design
+     *
+     * @param list<array<array-key,mixed>> $kids
+     * @param MenuDesignInterface $design
+     * @return WrittenMenuInterface
+     */
+    public function writeWith(array $kids, MenuDesignInterface $design): WrittenMenuInterface
+    {
+        return $this->built($kids, $design, false);
+    }
+
+    /**
+     * Write a menu as the person editing it is shown it
+     *
+     * @param list<array<array-key,mixed>> $kids
+     * @return WrittenMenuInterface
+     */
+    public function writeEdited(array $kids): WrittenMenuInterface
+    {
+        return $this->built($kids, self::design([]), true);
+    }
+
+    /**
+     * @param list<array<array-key,mixed>> $kids
+     * @param MenuDesignInterface $design
+     * @param bool $emptyParts
+     * @return WrittenMenuInterface
+     */
+    private function built(array $kids, MenuDesignInterface $design, bool $emptyParts): WrittenMenuInterface
+    {
         $builder = $this->builder();
         $tree = TreeFixture::parser([...$this->ownBlocks, ...$this->blocks])->parse(TreeFixture::menu($kids));
 
-        return $builder->build(self::menu(), $tree, self::STORE);
+        return $builder->build(self::menu(), $tree, $design, self::STORE, $emptyParts);
     }
 
     /**
@@ -291,24 +333,7 @@ class WriteFixture
         $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
         $references = ReferenceKindsFixture::kinds($categories, new PageReaderFake($this->pages));
         $session = new WriteSession($categories, $this->availability);
-        $drafts = new VersionStoreFake([
-            (new Version($parser))->withData(
-                1,
-                self::MENU,
-                VersionInterface::KIND_DRAFT,
-                null,
-                '',
-                TreeFixture::menu($kids),
-                null,
-                null,
-                null,
-                null,
-                '2026-12-01 10:00:00',
-                'admin',
-                '',
-                1
-            ),
-        ]);
+        $drafts = self::draftOf($parser, $kids);
         $found = new GroupInDraft(
             $drafts,
             new StoreViewsFake(),
@@ -332,6 +357,66 @@ class WriteFixture
             'view' => new CategoryGroupView($found, $shown),
             'links' => new CategoryGroupLinks($found, $shown, $groupReferences, $factory),
         ];
+    }
+
+    /**
+     * The store of drafts, holding the draft of menu 7 with these parts, read through the parser
+     *
+     * @param TreeParser $parser
+     * @param list<array<array-key,mixed>> $kids
+     * @return VersionStoreFake
+     */
+    private static function draftOf(TreeParser $parser, array $kids): VersionStoreFake
+    {
+        return new VersionStoreFake([
+            (new Version(
+                $parser,
+                new MenuDesignReader(new MenuFactoryFake()),
+                new StoredPlacement(new MenuStoreFake(), new PlacementFactoryFake(), new StoreViewsFake())
+            ))->withData(
+                1,
+                self::MENU,
+                VersionInterface::KIND_DRAFT,
+                null,
+                '',
+                TreeFixture::menu($kids),
+                null,
+                null,
+                null,
+                null,
+                '2026-12-01 10:00:00',
+                'admin',
+                '',
+                1,
+                null
+            ),
+        ]);
+    }
+
+    /**
+     * What the editor's screen reads of the things a menu links to, over a menu whose draft holds these parts
+     *
+     * @param list<array<array-key,mixed>> $kids
+     * @return LinkedThings
+     */
+    public function linkedThings(array $kids): LinkedThings
+    {
+        $parser = TreeFixture::parserOver(TreeFixture::partKindsOver($this->blockKinds()));
+        $categories = new CategoryReaderFake($this->categories, [], [], self::ROOT);
+        $references = ReferenceKindsFixture::kinds($categories, new PageReaderFake($this->pages));
+        $session = new WriteSession($categories, $this->availability);
+
+        return new LinkedThings(
+            self::draftOf($parser, $kids),
+            new StoreViewsFake(),
+            new WriteContextFactoryFake(),
+            $session,
+            new ReferenceWalk($references, $references, new ValuesReader(new TreeFactoryFake())),
+            new ValuesReader(new TreeFactoryFake()),
+            $references,
+            new ListedNumber($session, $this->stock),
+            new LinkedThingFactoryFake()
+        );
     }
 
     public function builder(): MenuBuilder
@@ -358,18 +443,29 @@ class WriteFixture
             $keys,
             $written,
             $written,
-            new CategoryPicture($this->pictures)
+            new CategoryPicture($this->pictures),
+            $screens
         );
-        $linkedEntries = new LinkedEntryWriter($links, $this->config, $empty, $titles, $screens, $keys, $written);
+        $ownDesigns = new OwnDesignWriter($this->pictures, $written);
+        $linkedEntries = new LinkedEntryWriter(
+            $links,
+            $this->config,
+            new LinkToEmptyCategory($this->config, $empty),
+            $titles,
+            $screens,
+            $keys,
+            $written,
+            $ownDesigns
+        );
         $fields = TreeFixture::fieldChecker();
         $descriptions = new DescriptionFactoryFake();
         $common = new CommonFields($descriptions, new FieldGroups());
+        $design = TreeFixture::designFields();
         $this->ownBlocks = [
             new CategoryGroupBlock(
                 TreeFixture::categoryGroupFields(),
                 $groups,
                 $session,
-                $listed,
                 $titles,
                 $categoryLinks,
                 $screens,
@@ -387,7 +483,8 @@ class WriteFixture
                 $written,
                 $descriptions,
                 $descriptions,
-                $common
+                $common,
+                $design
             ),
             new BannerBlock(
                 $fields,
@@ -400,7 +497,9 @@ class WriteFixture
                 $written,
                 $descriptions,
                 $descriptions,
-                $common
+                $common,
+                $design,
+                new PicturePath()
             ),
             new CmsBlock(
                 $fields,
@@ -411,7 +510,8 @@ class WriteFixture
                 $written,
                 $descriptions,
                 $descriptions,
-                $common
+                $common,
+                $design
             ),
             new FilterBlock(
                 $fields,
@@ -427,7 +527,8 @@ class WriteFixture
                 $written,
                 $descriptions,
                 $descriptions,
-                $common
+                $common,
+                $design
             ),
             new ProductsBlock(
                 $fields,
@@ -443,14 +544,18 @@ class WriteFixture
                 $written,
                 $descriptions,
                 $descriptions,
-                $common
+                $common,
+                $design
             ),
         ];
         $columns = new ColumnWriter(
             new BlockKinds([...$this->ownBlocks, ...$this->blocks]),
             $screens,
             $keys,
-            $written
+            $written,
+            $written,
+            $ownDesigns,
+            $titles
         );
         $submenus = new SubmenuWriters([
             new NoSubmenuWriter(),
@@ -471,13 +576,13 @@ class WriteFixture
         ]);
         $among = new PartsAmongLinks([
             new ItemEntries($linkedEntries, $submenus),
-            new CategoryGroupAmongLinks($groups),
+            new CategoryGroupAmongLinks($groups, $ownDesigns),
         ]);
         $facts = TreeFixture::visitFacts();
         $head = new HeadWriter(
             new PartRules(TreeFixture::expressions(), new RuleVocabulary($facts), $facts),
             new WrittenParts(),
-            new MenuHashes(new DocumentWriter()),
+            new MenuHashes(new DocumentWriter(), new WrittenParts()),
             $written
         );
 
@@ -501,23 +606,19 @@ class WriteFixture
     }
 
     /**
-     * The menu that is written: `main-menu`, named as the caller says, with the Design it gives or the defaults
+     * The menu that is written: `main-menu`, named as the caller says
      *
      * @param string $name
-     * @param MenuDesignInterface|null $design null for the Design of a menu nobody changed
      * @return MenuInterface
      */
-    public static function menu(string $name = 'Main menu', ?MenuDesignInterface $design = null): MenuInterface
+    public static function menu(string $name = 'Main menu'): MenuInterface
     {
-        $factory = new MenuFactoryFake();
-
-        return $factory->menu(
+        return (new MenuFactoryFake())->menu(
             self::MENU,
             'main-menu',
             $name,
             MenuInterface::PLACE_HEADER,
             [self::STORE],
-            $design ?? (new MenuDesignReader($factory))->defaults(),
             '2026-12-01 10:00:00',
             'console'
         );
@@ -526,7 +627,7 @@ class WriteFixture
     /**
      * A Design that differs from the defaults in the choices given
      *
-     * @param array<string, string> $choices
+     * @param array<string, mixed> $choices
      * @return MenuDesignInterface
      * @throws InvalidDesignException When a choice is not one the Design offers
      */
@@ -549,7 +650,8 @@ class WriteFixture
                 $written,
                 $written,
                 $written,
-                new MenuDesignReader(new MenuFactoryFake())
+                new MenuDesignReader(new MenuFactoryFake()),
+                $written
             )
         );
     }

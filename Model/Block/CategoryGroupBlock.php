@@ -14,14 +14,12 @@ use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupEntries;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupFields;
 use Hryvinskyi\MegaMenu\Model\Write\CategoryLink;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
-use Hryvinskyi\MegaMenu\Model\Write\Rule\ListedNumber;
 use Hryvinskyi\MegaMenu\Model\Write\Rule\ShownTitle;
 use Hryvinskyi\MegaMenu\Model\Write\Screens;
 use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\Tree\ValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
@@ -32,11 +30,11 @@ use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 /**
  * A category group standing in a column: the subcategories of its category, with what only the block form shows
  *
- * Its entries follow the rules of every category group. Beside them it carries a heading — the title typed for it,
- * else the name of its category — and, with `viewAll`, a link to the category itself under the category's name,
- * with the number its page lists when the group shows numbers. A group over the store view's root category has no
- * such link and no name to fall back on: that category has no page of its own. Shown as tiles (`show`), each entry
- * carries its category's picture. Its value `show` is `links` or `tiles`. A group left with no entry is left out.
+ * Its entries follow the rules of every category group. Beside them it carries the heading typed for it, or none,
+ * and, with `viewAll`, a link to the category itself under the category's name, without a number: numbers belong to
+ * the entries. A group over the store view's root category has no such link: that category has no page of its own.
+ * Shown as tiles (`show`), each entry carries its category's picture. Its value `show` is `links` or `tiles`. A group
+ * left with no entry is left out.
  */
 class CategoryGroupBlock implements BlockKindInterface
 {
@@ -49,7 +47,6 @@ class CategoryGroupBlock implements BlockKindInterface
      * @param CategoryGroupFields $fields
      * @param CategoryGroupEntries $groups
      * @param WriteSession $session
-     * @param ListedNumber $listed
      * @param ShownTitle $titles
      * @param CategoryLink $categoryLinks
      * @param Screens $screens
@@ -62,7 +59,6 @@ class CategoryGroupBlock implements BlockKindInterface
         private readonly CategoryGroupFields $fields,
         private readonly CategoryGroupEntries $groups,
         private readonly WriteSession $session,
-        private readonly ListedNumber $listed,
         private readonly ShownTitle $titles,
         private readonly CategoryLink $categoryLinks,
         private readonly Screens $screens,
@@ -96,9 +92,12 @@ class CategoryGroupBlock implements BlockKindInterface
     {
         return $this->kinds->block(
             self::CODE,
-            (string)__('Subcategories of a category'),
+            (string)__('Category group'),
             CategoryGroupFields::ICON,
-            $this->fields->describe()
+            $this->fields->describe(),
+            null,
+            [],
+            $this->fields->describeDesign()
         );
     }
 
@@ -131,27 +130,27 @@ class CategoryGroupBlock implements BlockKindInterface
             $this->keys->of($part->getId(), $context),
             $part->getId(),
             self::CODE,
-            $this->titles->of($values->texts('t'), $context->getStoreCode(), $category?->getName() ?? ''),
+            $this->titles->of($values->texts('t'), $context->getStoreCode(), ''),
             $entries,
-            $category !== null && $values->flag('viewAll') ? $this->all($values, $part, $category, $context) : null,
+            $category !== null && $values->flag('viewAll') ? $this->all($part, $category, $context) : null,
             null,
             null,
             [self::SHOW => $show],
-            $this->screens->hidden($values, 'hide')
+            $this->screens->hidden($values, 'hide'),
+            [],
+            null
         );
     }
 
     /**
      * The link to the group's category itself
      *
-     * @param ValuesInterface $values
      * @param PartInterface $part
      * @param CategoryFactInterface $category
      * @param WriteContextInterface $context
      * @return WrittenEntryInterface
      */
     private function all(
-        ValuesInterface $values,
         PartInterface $part,
         CategoryFactInterface $category,
         WriteContextInterface $context
@@ -164,7 +163,11 @@ class CategoryGroupBlock implements BlockKindInterface
             null,
             '',
             false,
-            $values->flag('count') ? $this->listed->of($context->getStoreId(), $category->getId()) : null
+            null,
+            null,
+            '',
+            [],
+            null
         );
     }
 }

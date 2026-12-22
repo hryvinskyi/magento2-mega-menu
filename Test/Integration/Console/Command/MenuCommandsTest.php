@@ -124,6 +124,7 @@ class MenuCommandsTest extends TestCase
             $menu->getId(),
             1,
             Menus::parser()->print(Menus::tree(['i_home'])),
+            Menus::design(),
             '2000-01-01 00:00:00',
             '2000-01-01 00:00:00',
             'admin',

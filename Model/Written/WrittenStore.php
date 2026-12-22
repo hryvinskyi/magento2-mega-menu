@@ -143,10 +143,11 @@ class WrittenStore implements
         string $document,
         array $ruleDates,
         ?string $nextChangeAt,
-        string $writtenAt
+        string $writtenAt,
+        array $source
     ): void {
         $written = [
-            ...$this->heads->columns($head),
+            ...$this->heads->columns($head, $source),
             WrittenTable::DOCUMENT => $document,
             WrittenTable::RULE_DATES => json_encode($ruleDates, JSON_THROW_ON_ERROR),
             WrittenTable::NEXT_CHANGE_AT => $nextChangeAt,
@@ -162,13 +163,13 @@ class WrittenStore implements
     /**
      * @inheritDoc
      */
-    public function touch(int $menuId, int $storeId, ?string $nextChangeAt, string $writtenAt): void
+    public function touch(WrittenHeadInterface $head, ?string $nextChangeAt, string $writtenAt, array $source): void
     {
-        $this->update(
-            $menuId,
-            $storeId,
-            [WrittenTable::NEXT_CHANGE_AT => $nextChangeAt, WrittenTable::WRITTEN_AT => $writtenAt]
-        );
+        $this->update($head->getMenuId(), $head->getStoreId(), [
+            WrittenTable::FLAGS => $this->heads->flags($head, $source),
+            WrittenTable::NEXT_CHANGE_AT => $nextChangeAt,
+            WrittenTable::WRITTEN_AT => $writtenAt,
+        ]);
     }
 
     /**
@@ -346,6 +347,7 @@ class WrittenStore implements
             WrittenTable::REVISION,
             WrittenTable::BAR_HASH,
             WrittenTable::SUBMENUS_HASH,
+            WrittenTable::STYLES_HASH,
             WrittenTable::RULES,
             WrittenTable::FLAGS,
         ] as $column) {

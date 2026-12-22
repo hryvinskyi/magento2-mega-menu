@@ -14,9 +14,10 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\PageReaderInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\SearchedPagesInterface;
 
 /**
- * CMS pages held in memory: the ones a store view shows, and the identifiers of every page the shop has
+ * CMS pages held in memory: the ones of a store view, and the identifiers of every page the shop has
  *
- * A search matches a shown page whose title holds the words, whatever their case, and answers them by identifier.
+ * A search matches a page that is switched on and whose title holds the words, whatever their case, and answers them by
+ * identifier.
  */
 class PageReaderFake implements PageReaderInterface, SearchedPagesInterface
 {
@@ -33,8 +34,8 @@ class PageReaderFake implements PageReaderInterface, SearchedPagesInterface
     private array $shown = [];
 
     /**
-     * @param list<PageFactInterface> $shown the enabled pages of the store view
-     * @param list<string> $elsewhere identifiers of pages the store view does not show
+     * @param list<PageFactInterface> $shown the pages of the store view, switched on or not
+     * @param list<string> $elsewhere identifiers of pages the store view does not have
      */
     public function __construct(array $shown = [], private readonly array $elsewhere = [])
     {
@@ -58,7 +59,7 @@ class PageReaderFake implements PageReaderInterface, SearchedPagesInterface
         $this->searchesAsked[] = $words . '/' . $storeId . '/' . $limit;
         $found = [];
         foreach ($this->shown as $page) {
-            if (stripos($page->getTitle(), $words) !== false) {
+            if ($page->isActive() && stripos($page->getTitle(), $words) !== false) {
                 $found[] = $page;
             }
         }

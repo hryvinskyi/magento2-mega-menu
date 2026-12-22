@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenu\Model\Write;
 use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\ExpressionTree\Api\Exception\InvalidExpressionException;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleDates;
+use Hryvinskyi\MegaMenu\Model\Schedule\LiveContentInterface;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuCodec;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenHeadsInterface;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenStorageInterface;
@@ -24,13 +25,13 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * Writes the live menu of one menu for one store view and stores it when it changed
  *
  * It takes the turn of that menu and store view first, and reads everything the written menu is made of inside it —
- * the instant, what is live, and the menu's own row with its name and its Design — so that of two writes of one pair
- * the one that read the newer state of the shop is the one stored. A writer whose turn does not come in time stores
- * nothing and says so, rather than storing what it read before; one whose menu was deleted while it waited stores
- * nothing either, and the deletion takes the written menu away.
+ * the instant, what is live with the Design it is shown in, and the menu's own row with its name — so that of two
+ * writes of one pair the one that read the newer state of the shop is the one stored. A writer whose turn does not
+ * come in time stores nothing and says so, rather than storing what it read before; one whose menu was deleted while
+ * it waited stores nothing either, and the deletion takes the written menu away.
  *
  * With nothing live the stored written menu is removed. Otherwise the whole menu is built and compared with the head
- * stored: when nothing changed only the moment of the write and the next switch are recorded; when something did,
+ * stored. Unchanged output refreshes the source versions, write time and next switch. When output changes,
  * the document, its head, the days its display rules name and the next switch are stored. Nothing is purged here:
  * the caller purges once the tags of every store view it wrote.
  */
@@ -40,6 +41,7 @@ class PairWriter
 
     /**
      * @param ScheduleInterface $schedule
+     * @param LiveContentInterface $live
      * @param MenuRepositoryInterface $menus
      * @param MenuBuilder $builder
      * @param WrittenHeadsInterface $heads
@@ -52,6 +54,7 @@ class PairWriter
      */
     public function __construct(
         private readonly ScheduleInterface $schedule,
+        private readonly LiveContentInterface $live,
         private readonly MenuRepositoryInterface $menus,
         private readonly MenuBuilder $builder,
         private readonly WrittenHeadsInterface $heads,
@@ -79,23 +82,40 @@ class PairWriter
     {
         return $this->lock->whileWriting($menuId, $storeId, function () use ($menuId, $storeId): array {
             $now = $this->clock->now()->format(self::INSTANT);
-            $tree = $this->schedule->liveTreeAt($menuId, $now);
-            if ($tree === null) {
+            $content = $this->live->contentAt($menuId, $now);
+            if ($content === null) {
                 return $this->store->delete($menuId, $storeId)
                     ? $this->tags->afterRemoval($menuId, $storeId)
                     : [];
             }
             $before = $this->heads->head($menuId, $storeId);
-            $written = $this->builder->build($this->menus->get($menuId), $tree, $storeId);
+            $written = $this->builder->build(
+                $this->menus->get($menuId),
+                $content['tree'],
+                $content['design'],
+                $storeId
+            );
             $nextSwitch = $this->schedule->nextSwitchAfter($menuId, $now);
+            $head = $written->getHead();
+            $source = [
+                'regular' => $content['regularId'],
+                'effective' => $content['version']->getId(),
+                'revision' => $content['version']->getRevision(),
+            ];
             $tags = $this->tags->afterWrite($before, $written);
             if ($tags === []) {
-                $this->store->touch($menuId, $storeId, $nextSwitch, $now);
+                $this->store->touch($head, $nextSwitch, $now, $source);
 
                 return [];
             }
-            $head = $written->getHead();
-            $this->store->save($head, $this->codec->encode($written), $this->ruleDates->of($head), $nextSwitch, $now);
+            $this->store->save(
+                $head,
+                $this->codec->encode($written),
+                $this->ruleDates->of($head),
+                $nextSwitch,
+                $now,
+                $source
+            );
 
             return $tags;
         });

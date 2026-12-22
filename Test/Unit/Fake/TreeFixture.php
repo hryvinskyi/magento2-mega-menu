@@ -22,27 +22,49 @@ use Hryvinskyi\ExpressionTree\Model\Operator\OneOfOperator;
 use Hryvinskyi\ExpressionTree\Model\Operator\ValueOrder;
 use Hryvinskyi\ExpressionTree\Model\StoredFormWriter;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldType;
 use Hryvinskyi\MegaMenu\Model\Block\BlockKinds;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleChecker;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
+use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
+use Hryvinskyi\MegaMenu\Model\Tree\Change\AddOperation;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\ChangeOperations;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\MoveOperation;
+use Hryvinskyi\MegaMenu\Model\Tree\Change\RemoveOperation;
 use Hryvinskyi\MegaMenu\Model\Tree\Change\SetOperation;
+use Hryvinskyi\MegaMenu\Model\Tree\Change\StoredPlacing;
+use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Editing\FieldGroups;
+use Hryvinskyi\MegaMenu\Model\Editing\PartIcons;
+use Hryvinskyi\MegaMenu\Model\Picture\PicturePath;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\Design\ChoiceValue;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\Design\ColourValue;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\Design\FlagValue;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\Design\IconValue;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\Design\PictureValue;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\PartDesignChecker;
+use Hryvinskyi\MegaMenu\Model\Tree\PartDesigns;
 use Hryvinskyi\MegaMenu\Model\Tree\PartFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\BlockParts;
+use Hryvinskyi\MegaMenu\Model\Tree\Structure\CategoriesColumnStart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\CategoryGroupPart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\ColumnPart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\DropdownSubmenu;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\ItemPart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\LinkPart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\NoSubmenu;
+use Hryvinskyi\MegaMenu\Model\Tree\Structure\OpenTabProductsStart;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\PanelSubmenu;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\SubmenuStructures;
+use Hryvinskyi\MegaMenu\Model\Tree\CampaignChanges;
+use Hryvinskyi\MegaMenu\Model\Tree\FieldChanges;
+use Hryvinskyi\MegaMenu\Model\Tree\TreeChangeList;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeChanges;
+use Hryvinskyi\MegaMenu\Model\Tree\StoredValueEquality;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeDiff;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeEditor;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeParser;
@@ -72,6 +94,69 @@ use Hryvinskyi\MegaMenu\Model\Write\WriteSession;
 class TreeFixture
 {
     /**
+     * The names of the icons a part may show, as the container registers them
+     */
+    public const ICONS = [
+        'local_offer', 'sell', 'percent', 'new_releases', 'auto_awesome', 'star', 'favorite', 'redeem', 'bolt', 'eco',
+        'local_shipping', 'storefront', 'handyman', 'travel_explore', 'menu_book', 'support_agent',
+    ];
+
+    /**
+     * The icons a part may show
+     *
+     * @return PartIcons
+     */
+    public static function icons(): PartIcons
+    {
+        return new PartIcons(self::ICONS);
+    }
+
+    /**
+     * The icon sets of the shop: `strokes`, which a person is offered, and `retired`, which the shop holds and no
+     * longer offers
+     *
+     * @return IconSetsFake
+     */
+    public static function iconSets(): IconSetsFake
+    {
+        return new IconSetsFake(
+            ['strokes' => 'Line icons'],
+            ['strokes' => ['house-2', 'local_offer'], 'retired' => ['house-2']]
+        );
+    }
+
+    /**
+     * The check of parts' own designs over a pool of kinds, with the checks of every type of value the container
+     * registers
+     *
+     * @param PartKinds $kinds
+     * @return PartDesignChecker
+     */
+    public static function designChecker(PartKinds $kinds): PartDesignChecker
+    {
+        return new PartDesignChecker($kinds, [
+            FieldType::Colour->value => new ColourValue(),
+            FieldType::Choice->value => new ChoiceValue(),
+            FieldType::Flag->value => new FlagValue(),
+            FieldType::Icon->value => new IconValue(self::icons(), self::iconSets(), self::iconSets()),
+            FieldType::Picture->value => new PictureValue(new PicturePath()),
+        ]);
+    }
+
+    /**
+     * The keeping of parts' own designs over a pool of kinds
+     *
+     * @param PartKinds $kinds
+     * @return PartDesigns
+     */
+    public static function partDesigns(PartKinds $kinds): PartDesigns
+    {
+        $factory = new TreeFactoryFake();
+
+        return new PartDesigns(self::designChecker($kinds), new ValuesReader($factory), $factory);
+    }
+
+    /**
      * The tree parser, with the kinds of block a test adds beside `links`
      *
      * @param list<BlockKindInterface> $blocks
@@ -79,20 +164,7 @@ class TreeFixture
      */
     public static function parser(array $blocks = []): TreeParser
     {
-        $factory = new TreeFactoryFake();
-        $reader = new ValuesReader($factory);
-        $fields = self::fieldChecker();
-        $partFields = new PartFields($reader, self::ruleChecker());
-        $kinds = self::kinds($fields, $blocks);
-
-        return new TreeParser(
-            $kinds,
-            $partFields,
-            $reader,
-            self::operations($kinds, $fields, $partFields),
-            $factory,
-            $factory
-        );
+        return self::parserOver(self::kinds(self::fieldChecker(), $blocks));
     }
 
     /**
@@ -114,7 +186,8 @@ class TreeFixture
             $reader,
             self::operations($kinds, $fields, $partFields),
             $factory,
-            $factory
+            $factory,
+            self::partDesigns($kinds)
         );
     }
 
@@ -126,9 +199,29 @@ class TreeFixture
         return new TreeChanges(self::operations(self::kinds($fields), $fields, $partFields));
     }
 
+    /**
+     * The working out of a campaign's own changes from the tree the editor shows for it
+     *
+     * @return CampaignChanges
+     */
+    public static function campaignChanges(): CampaignChanges
+    {
+        $factory = new TreeFactoryFake();
+        $listed = new ChangeListFactoryFake();
+        $fields = new FieldChanges($listed, new StoredValueEquality());
+
+        return new CampaignChanges(
+            new TreeChangeList(self::diff(), $fields, $listed),
+            self::changes(),
+            $factory,
+            new ValuesReader($factory),
+            $fields
+        );
+    }
+
     public static function diff(): TreeDiff
     {
-        return new TreeDiff(new TreeFactoryFake());
+        return new TreeDiff(new TreeFactoryFake(), new StoredValueEquality());
     }
 
     /**
@@ -258,17 +351,29 @@ class TreeFixture
     /**
      * The shapes of submenu an item may open, as the container registers them
      *
+     * @param ProductSources $sources the sources of products the shop has
      * @return SubmenuStructures
      */
-    public static function submenuStructures(): SubmenuStructures
+    public static function submenuStructures(ProductSources $sources = new ProductSources()): SubmenuStructures
     {
         $descriptions = new DescriptionFactoryFake();
 
         return new SubmenuStructures([
             new NoSubmenu($descriptions),
             new DropdownSubmenu($descriptions),
-            new PanelSubmenu($descriptions, 'mega', 'A panel of columns'),
-            new PanelSubmenu($descriptions, 'tabs', 'A tab per subcategory', ['src']),
+            new PanelSubmenu(
+                $descriptions,
+                'mega',
+                'A panel of columns',
+                new CategoriesColumnStart($descriptions, self::categoryGroupFields())
+            ),
+            new PanelSubmenu(
+                $descriptions,
+                'tabs',
+                'A tab per subcategory',
+                new OpenTabProductsStart($descriptions, $sources, 'new'),
+                ['src']
+            ),
         ]);
     }
 
@@ -288,8 +393,19 @@ class TreeFixture
                 new StockDisplayFake()
             ),
             $descriptions,
-            new CommonFields($descriptions, new FieldGroups())
+            new CommonFields($descriptions, new FieldGroups()),
+            self::designFields()
         );
+    }
+
+    /**
+     * The fields of parts' own designs, as the shop describes them
+     *
+     * @return DesignFields
+     */
+    public static function designFields(): DesignFields
+    {
+        return new DesignFields(new DescriptionFactoryFake(), new FieldGroups(), self::iconSets());
     }
 
     /**
@@ -308,8 +424,16 @@ class TreeFixture
         return new PartKinds(
             new BlockParts($blocks),
             [
-                new ItemPart($fields, self::submenuStructures(), $descriptions, $descriptions, $common, $groups),
-                new ColumnPart($fields, $descriptions, $descriptions, $common),
+                new ItemPart(
+                    $fields,
+                    self::submenuStructures(),
+                    $descriptions,
+                    $descriptions,
+                    $common,
+                    $groups,
+                    self::designFields()
+                ),
+                new ColumnPart($fields, $descriptions, $descriptions, $common, self::designFields()),
                 new LinkPart($fields, $descriptions, $descriptions, $groups),
                 new CategoryGroupPart(self::categoryGroupFields(), $descriptions),
             ]
@@ -330,10 +454,15 @@ class TreeFixture
     {
         $factory = new TreeFactoryFake();
         $editor = new TreeEditor($factory);
+        $placing = new StoredPlacing(new LazyTreeParserFake(
+            static fn (): TreeParserInterface => self::parserOver($kinds)
+        ));
 
         return new ChangeOperations([
-            new MoveOperation($fields, $editor),
-            new SetOperation($kinds, $partFields, $factory, $editor),
+            new MoveOperation($fields, $editor, $placing),
+            new SetOperation($kinds, $partFields, $factory, $editor, self::partDesigns($kinds)),
+            new AddOperation($fields, $placing),
+            new RemoveOperation($fields, $editor),
         ]);
     }
 }

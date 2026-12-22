@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Editing;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldChoiceInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldConditionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldType;
 
@@ -49,6 +50,9 @@ class FieldDescription implements FieldDescriptionInterface
      * @param array<array-key,string> $referenceKinds
      * @param array<array-key,FieldDescriptionInterface> $fields
      * @param string|null $keyField
+     * @param FieldConditionInterface|null $shownWhen
+     * @param string|null $fallbackField
+     * @param string|null $help
      */
     public function __construct(
         private readonly string $name,
@@ -62,7 +66,10 @@ class FieldDescription implements FieldDescriptionInterface
         array $choices = [],
         array $referenceKinds = [],
         array $fields = [],
-        private readonly ?string $keyField = null
+        private readonly ?string $keyField = null,
+        private readonly ?FieldConditionInterface $shownWhen = null,
+        private readonly ?string $fallbackField = null,
+        private readonly ?string $help = null
     ) {
         $this->choices = array_values($choices);
         $this->referenceKinds = array_values($referenceKinds);
@@ -163,5 +170,29 @@ class FieldDescription implements FieldDescriptionInterface
     public function getKeyField(): ?string
     {
         return $this->keyField;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getFallbackField(): ?string
+    {
+        return $this->fallbackField;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getHelp(): ?string
+    {
+        return $this->help;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getShownWhen(): ?FieldConditionInterface
+    {
+        return $this->shownWhen;
     }
 }

@@ -75,7 +75,6 @@ class MenuStore implements
                 MenuTables::CODE => $code,
                 MenuTables::NAME => $name,
                 MenuTables::PLACE => $place,
-                MenuTables::DESIGN => $this->designJson($design),
                 MenuTables::UPDATED_AT => $now,
                 MenuTables::UPDATED_BY => $actor,
             ]);
@@ -94,7 +93,7 @@ class MenuStore implements
         try {
             $menuId = $this->insertedId->of($connection);
             $this->insertStores($menuId, $storeIds);
-            $this->versions->insertDraft($menuId, $this->parser->print($draft), $now, $actor);
+            $this->versions->insertDraft($menuId, $this->parser->print($draft), $design, $now, $actor);
             $connection->commit();
         } catch (\Throwable $failure) {
             $connection->rollBack();
@@ -207,17 +206,6 @@ class MenuStore implements
         if ($rows !== []) {
             $this->connection()->insertMultiple($this->table(MenuTables::MENU_STORE), $rows);
         }
-    }
-
-    /**
-     * The stored form of a Design
-     *
-     * @param MenuDesignInterface $design
-     * @return string
-     */
-    private function designJson(MenuDesignInterface $design): string
-    {
-        return json_encode($design->toArray(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     /**

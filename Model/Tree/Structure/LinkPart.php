@@ -122,8 +122,15 @@ class LinkPart implements StructuralKindInterface
             (string)__('Link'),
             self::ICON,
             [
-                $this->descriptions->titles('t', (string)__('Title'), $link),
-                $this->descriptions->reference('link', (string)__('Leads to'), $link, self::LINKS, true),
+                $this->descriptions->titles('t', (string)__('Title'), $link, fallbackField: 'link'),
+                $this->descriptions->reference(
+                    'link',
+                    (string)__('Leads to'),
+                    $link,
+                    self::LINKS,
+                    true,
+                    help: (string)__('A link takes its name from the category or the page, in every store view.')
+                ),
                 $this->descriptions->text(
                     'badge',
                     (string)__('Badge'),

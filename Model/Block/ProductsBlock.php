@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
 use Hryvinskyi\MegaMenu\Model\Reference\Kind\TabLinkKind;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
@@ -45,11 +46,16 @@ use Magento\Catalog\Model\Product;
  * rule applied), so whatever prints a price from it is rebuilt then. Inside a tab, reading the tab's category, it
  * carries a link to that category with the number of products its page lists.
  *
- * Left out when the category is not available or the source chooses no product.
+ * A block whose source chooses no product stays, with its heading and no ids: whoever prints it says that there is
+ * nothing to show yet, and the bare product tag has it written again once products change. Left out when the category
+ * is not available.
  */
 class ProductsBlock implements BlockKindInterface
 {
-    private const CODE = 'products';
+    /**
+     * The code a products block names itself with, as the `k` field of a part holds it
+     */
+    public const CODE = 'products';
 
     /**
      * The glyph a screen draws the block's rows with
@@ -62,6 +68,12 @@ class ProductsBlock implements BlockKindInterface
     private const NUMBER = 'n';
     private const MIN_PRODUCTS = 1;
     private const MAX_PRODUCTS = 4;
+
+    /**
+     * How many products a new block shows, and where they come from until a person picks a category
+     */
+    private const STARTING_NUMBER = 2;
+    private const WHOLE_CATALOGUE = ['k' => 'root'];
 
     /**
      * @param FieldChecker $fields
@@ -78,6 +90,8 @@ class ProductsBlock implements BlockKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
+     * @param string $startingSource The source a new block shows; one no source has, or none, is the first source
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -93,7 +107,9 @@ class ProductsBlock implements BlockKindInterface
         private readonly EntryFactoryInterface $writtenEntries,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design,
+        private readonly string $startingSource = ''
     ) {
     }
 
@@ -170,8 +186,27 @@ class ProductsBlock implements BlockKindInterface
                 ...$this->common->whenShown(),
             ],
             null,
-            [self::NUMBER => self::MAX_PRODUCTS]
+            $this->startingValues(),
+            $this->design->ofBlock(true, false)
         );
+    }
+
+    /**
+     * The values a new block starts with: a whole block, headed by what it shows, that a person only adjusts
+     *
+     * Without a source of products the block cannot be whole, and starts with what it can.
+     *
+     * @return array<string, mixed>
+     */
+    private function startingValues(): array
+    {
+        $source = $this->sources->preferred($this->startingSource);
+        $starting = [self::CATEGORY => self::WHOLE_CATALOGUE, self::NUMBER => self::STARTING_NUMBER];
+
+        return $source === null ? $starting : [
+            't' => ['*' => $source->getLabel()],
+            self::SOURCE => $source->getCode(),
+        ] + $starting;
     }
 
     /**
@@ -211,9 +246,6 @@ class ProductsBlock implements BlockKindInterface
         }
         $source = $values->text(self::SOURCE);
         $ids = $this->sources->get($source)->productIds($context, $categoryId, $values->number(self::NUMBER));
-        if ($ids === []) {
-            return null;
-        }
         $tags = array_map(static fn (int $id): string => Product::CACHE_TAG . '_' . $id, $ids);
         $tags[] = Product::CACHE_TAG;
 
@@ -228,7 +260,8 @@ class ProductsBlock implements BlockKindInterface
             null,
             ['source' => $source, 'ids' => $ids],
             $this->screens->hidden($values, 'hide'),
-            $tags
+            $tags,
+            null
         );
     }
 
@@ -255,7 +288,11 @@ class ProductsBlock implements BlockKindInterface
             null,
             '',
             false,
-            $this->listed->of($context->getStoreId(), $categoryId)
+            $this->listed->of($context->getStoreId(), $categoryId),
+            null,
+            '',
+            [],
+            null
         );
     }
 }

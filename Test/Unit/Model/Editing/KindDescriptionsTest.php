@@ -19,6 +19,26 @@ use PHPUnit\Framework\TestCase;
  */
 class KindDescriptionsTest extends TestCase
 {
+    public function testTheBlockFieldsExplainTheirPurposeIndependentlyOfTheCurrentSelection(): void
+    {
+        $shop = new DescriptionFixture();
+        $help = [];
+        foreach (['banner', 'cms', 'filter', 'link'] as $kind) {
+            foreach ($shop->partKind($kind)->getFields() as $field) {
+                if ($field->getHelp() !== null) {
+                    $help[$kind . '.' . $field->getName()] = $field->getHelp();
+                }
+            }
+        }
+
+        self::assertSame([
+            'banner.alt' => 'Read by screen readers in place of the picture.',
+            'cms.ident' => 'Edited in Content › Blocks, with Page Builder if you use it.',
+            'filter.attr' => 'Attributes that are used in layered navigation.',
+            'link.link' => 'A link takes its name from the category or the page, in every store view.',
+        ], $help);
+    }
+
     public function testEveryKindOfPartSubmenuAndReferenceTheShopHasDescribesItself(): void
     {
         $shop = new DescriptionFixture();

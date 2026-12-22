@@ -21,10 +21,11 @@ use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
 /**
  * Writes menus into an export file
  *
- * A menu travels with its name, identifier, place and Design, the tree of the regular version in effect (the draft
- * for a menu never published; a live menu's unpublished draft stays behind) and its campaigns. Every reference is
- * written by its kind in the form another shop reads. A banner's picture travels as its path in the media folder,
- * not as the file. `shop` is the host of the default store view's base address.
+ * A menu travels with its name, identifier and place, the tree and the Design of the regular version in effect (the
+ * draft's for a menu never published; a live menu's unpublished draft stays behind) and its campaigns. Every
+ * reference is written by its kind in the form another shop reads. A banner's picture travels as its path in the
+ * media folder, not as the file. A campaign without dates is written without `starts_at` and `ends_at`, as a part of
+ * a tree is written without a member it does not have. `shop` is the host of the default store view's base address.
  */
 class MenuExport implements MenuExportInterface
 {
@@ -89,20 +90,20 @@ class MenuExport implements MenuExportInterface
     private function menu(int $menuId): array
     {
         $menu = $this->menus->get($menuId);
+        $exported = $this->trees->content($menuId);
 
         return [
             ExportFormat::CODE => $menu->getCode(),
             ExportFormat::NAME => $menu->getName(),
             ExportFormat::PLACE => $menu->getPlace(),
-            ExportFormat::DESIGN => $menu->getDesign()->toArray(),
+            ExportFormat::DESIGN => $exported->getDesign()->toArray(),
             ExportFormat::REGULAR => $this->walk->exportTree(
-                $this->decoded($this->parser->print($this->trees->of($menuId)))
+                $this->decoded($this->parser->print($exported->getTree()))
             ),
             ExportFormat::CAMPAIGNS => array_map(
                 fn (VersionInterface $campaign): array => [
                     ExportFormat::NAME => $campaign->getName(),
-                    ExportFormat::STARTS_AT => (string)$campaign->getStartsAt(),
-                    ExportFormat::ENDS_AT => (string)$campaign->getEndsAt(),
+                    ...$this->dates($campaign),
                     ExportFormat::CHANGES => $this->walk->exportChanges(
                         $this->decoded($this->parser->printChanges($campaign->getChanges()))
                     ),
@@ -110,6 +111,20 @@ class MenuExport implements MenuExportInterface
                 $this->campaignsOf($menuId)
             ),
         ];
+    }
+
+    /**
+     * The dates a campaign has, under the members that name them; none for a campaign without dates
+     *
+     * @param VersionInterface $campaign
+     * @return array<string, string>
+     */
+    private function dates(VersionInterface $campaign): array
+    {
+        return array_filter(
+            [ExportFormat::STARTS_AT => $campaign->getStartsAt(), ExportFormat::ENDS_AT => $campaign->getEndsAt()],
+            static fn (?string $date): bool => $date !== null
+        );
     }
 
     /**

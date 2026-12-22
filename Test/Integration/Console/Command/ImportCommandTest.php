@@ -62,7 +62,7 @@ class ImportCommandTest extends TestCase
                 0,
                 [
                     '“Main menu (imported)” (mm-import-cmd): 2 versions, 1 links',
-                    'mm-import-cmd-lookbook is kept as the address /lookbook-ss27 (Main menu › Lookbook).',
+                    'mm-import-cmd-lookbook is kept as the address /lookbook-ss27 (Lookbook).',
                 ],
                 ['Main menu (imported)', 'console'],
             ],

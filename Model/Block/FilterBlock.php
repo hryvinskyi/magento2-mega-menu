@@ -13,6 +13,7 @@ use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValueFactInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\AttributeValuesReaderInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface;
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenu\Model\Write\Keys;
 use Hryvinskyi\MegaMenu\Model\Write\ReferencedCategory;
@@ -27,6 +28,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\FieldDescriptionFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Editing\FilterValuesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
@@ -63,12 +65,6 @@ class FilterBlock implements BlockKindInterface
     private const ATTRIBUTE_LENGTH = 60;
 
     /**
-     * An attribute code as the platform accepts one: a lower-case letter, then lower-case letters, digits or `_`,
-     * sixty characters at most
-     */
-    private const ATTRIBUTE_PATTERN = '/^[a-z][a-z0-9_]{0,59}$/D';
-
-    /**
      * @param FieldChecker $fields
      * @param ReferencedCategory $categories
      * @param WriteSession $session
@@ -83,6 +79,7 @@ class FilterBlock implements BlockKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -98,7 +95,8 @@ class FilterBlock implements BlockKindInterface
         private readonly LinkFactoryInterface $writtenLinks,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design
     ) {
     }
 
@@ -120,7 +118,7 @@ class FilterBlock implements BlockKindInterface
         $this->fields->required($values, self::ATTRIBUTE, $path);
         $this->fields->required($values, self::CATEGORY, $path);
         $this->fields->text($values, self::ATTRIBUTE, self::ATTRIBUTE_LENGTH, $path);
-        if (!preg_match(self::ATTRIBUTE_PATTERN, $values->text(self::ATTRIBUTE))) {
+        if (!preg_match(FilterValuesInterface::ATTRIBUTE_PATTERN, $values->text(self::ATTRIBUTE))) {
             throw new InvalidTreeException(
                 __('An attribute code is a lower-case letter, then lower-case letters, digits or "_".'),
                 $path . '.' . self::ATTRIBUTE
@@ -155,7 +153,8 @@ class FilterBlock implements BlockKindInterface
                     (string)__('Code of the attribute'),
                     $links,
                     self::ATTRIBUTE_LENGTH,
-                    true
+                    true,
+                    help: (string)__('Attributes that are used in layered navigation.')
                 ),
                 $this->descriptions->reference(
                     self::CATEGORY,
@@ -170,7 +169,10 @@ class FilterBlock implements BlockKindInterface
                 ]),
                 $this->descriptions->flag('count', (string)__('Show the number of products'), $links),
                 ...$this->common->whenShown(),
-            ]
+            ],
+            null,
+            [],
+            $this->design->ofBlock(true, true)
         );
     }
 
@@ -217,7 +219,9 @@ class FilterBlock implements BlockKindInterface
             null,
             null,
             [self::SHOW => $values->text(self::SHOW, self::LINKS), 'attribute' => $attribute],
-            $this->screens->hidden($values, 'hide')
+            $this->screens->hidden($values, 'hide'),
+            [],
+            null
         );
     }
 
@@ -250,7 +254,9 @@ class FilterBlock implements BlockKindInterface
             false,
             $values->flag('count') ? $value->getCount() : null,
             null,
-            $values->text(self::SHOW, self::LINKS) === self::SWATCHES ? $value->getSwatch() : ''
+            $values->text(self::SHOW, self::LINKS) === self::SWATCHES ? $value->getSwatch() : '',
+            [],
+            null
         );
     }
 }

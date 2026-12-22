@@ -139,19 +139,37 @@ class ProductSourcesTest extends TestCase
         );
     }
 
+    #[
+        DataFixture(CategoryFixture::class, ['is_anchor' => 0], as: 'landing'),
+        DataFixture(CategoryFixture::class, ['parent_id' => '$landing.id$'], as: 'bags'),
+        DataFixture(CategoryFixture::class, ['parent_id' => '$landing.id$'], as: 'shoes'),
+        DataFixture(CategoryFixture::class, ['parent_id' => '$landing.id$', 'is_active' => false], as: 'off'),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$bags.id$', '$shoes.id$']], as: 'both'),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$shoes.id$']], as: 'shoe'),
+        DataFixture(ProductFixture::class, ['category_ids' => ['$off.id$']], as: 'hidden'),
+    ]
+    public function testACategoryWhosePageListsOnlyItsOwnProductsOffersThoseOfTheSwitchedOnCategoriesBelowIt(): void
+    {
+        Objects::get(IndexerRegistry::class)->get('catalog_category_product')
+            ->reindexList(array_map($this->id(...), ['landing', 'bags', 'shoes', 'off']));
+
+        self::assertSame([$this->id('shoe'), $this->id('both')], $this->ids('new', 4, 'landing'));
+    }
+
     /**
-     * The products a source chooses in the category, no more than the number asked for
+     * The products a source chooses in a category, no more than the number asked for
      *
      * @param string $source
      * @param int $limit
+     * @param string $category The category's fixture
      * @return list<int>
      */
-    private function ids(string $source, int $limit): array
+    private function ids(string $source, int $limit, string $category = 'category'): array
     {
         $context = Objects::get(WriteContextFactoryInterface::class)
             ->context(self::STORE_VIEW, 'default', self::WEBSITE, null);
 
-        return Objects::get(ProductSources::class)->get($source)->productIds($context, $this->id('category'), $limit);
+        return Objects::get(ProductSources::class)->get($source)->productIds($context, $this->id($category), $limit);
     }
 
     /**

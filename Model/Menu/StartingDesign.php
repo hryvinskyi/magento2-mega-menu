@@ -12,22 +12,21 @@ namespace Hryvinskyi\MegaMenu\Model\Menu;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\NewMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\MenuRefusedException;
-use Hryvinskyi\MegaMenuApi\Api\MenuRefusal;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
-use Magento\Framework\Exception\NoSuchEntityException;
+use Hryvinskyi\MegaMenuApi\Api\Menu\MenuDesignReaderInterface;
 
 /**
- * The Design a new menu starts with: the Design of the menu it names to copy, otherwise the defaults
+ * The Design a new menu starts with: the Design of the version its copy starts from when it names a menu to copy,
+ * otherwise the defaults
  */
 class StartingDesign
 {
     /**
-     * @param MenuRepositoryInterface $menus
-     * @param MenuDesignReader $designs
+     * @param CopiedTree $copies
+     * @param MenuDesignReaderInterface $designs
      */
     public function __construct(
-        private readonly MenuRepositoryInterface $menus,
-        private readonly MenuDesignReader $designs
+        private readonly CopiedTree $copies,
+        private readonly MenuDesignReaderInterface $designs
     ) {
     }
 
@@ -41,18 +40,7 @@ class StartingDesign
     public function of(NewMenuInterface $newMenu): MenuDesignInterface
     {
         $source = $newMenu->getCopyOf();
-        if ($source === null) {
-            return $this->designs->defaults();
-        }
-        try {
-            return $this->menus->get($source)->getDesign();
-        } catch (NoSuchEntityException $missing) {
-            throw new MenuRefusedException(
-                __('No menu has the id %1.', $source),
-                MenuRefusal::UnknownSource,
-                '',
-                $missing
-            );
-        }
+
+        return $source === null ? $this->designs->defaults() : $this->copies->content($source)->getDesign();
     }
 }

@@ -27,7 +27,6 @@ interface MenuFactoryInterface
      * @param string $name
      * @param string $place
      * @param list<int> $storeIds
-     * @param MenuDesignInterface $design
      * @param string $updatedAt
      * @param string $updatedBy
      * @return MenuInterface
@@ -38,7 +37,6 @@ interface MenuFactoryInterface
         string $name,
         string $place,
         array $storeIds,
-        MenuDesignInterface $design,
         string $updatedAt,
         string $updatedBy
     ): MenuInterface;
@@ -54,6 +52,8 @@ interface MenuFactoryInterface
      * @param string $mobile
      * @param string $pictures
      * @param string $submenus
+     * @param string $accent `#rrggbb` in lower case, or '' for the theme's own
+     * @param bool $bottomBar
      * @return MenuDesignInterface
      */
     public function design(
@@ -64,7 +64,9 @@ interface MenuFactoryInterface
         string $animation,
         string $mobile,
         string $pictures,
-        string $submenus
+        string $submenus,
+        string $accent,
+        bool $bottomBar
     ): MenuDesignInterface;
 
     /**
@@ -84,6 +86,10 @@ interface MenuFactoryInterface
      * @param string $savedBy
      * @param string $note
      * @param int $revision how many times its tree has been stored
+     * @param string|null $design the stored Design; null for a campaign
+     * @param string|null $placement The placement stored with a draft or scheduled publication
+     * @param bool $applied Whether the publication's placement has been applied or superseded
+     * @param int|null $restoredFrom The number of the published version the draft was put back from
      * @return VersionInterface
      */
     public function version(
@@ -100,6 +106,10 @@ interface MenuFactoryInterface
         string $savedAt,
         string $savedBy,
         string $note,
-        int $revision
+        int $revision,
+        ?string $design,
+        ?string $placement,
+        bool $applied,
+        ?int $restoredFrom
     ): VersionInterface;
 }

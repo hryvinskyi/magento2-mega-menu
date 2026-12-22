@@ -8,21 +8,32 @@ parameters:
     bootstrapFiles:
         - ../../../../vendor/autoload.php
         - ../../../../dev/tests/integration/framework/autoload.php
+        # Factories a test double extends: the double is loaded, so its parent has to be a class that exists.
+        - Test/phpstan/generated/CollatorFactory.stub
+        - Test/phpstan/generated/NumberFormatterFactory.stub
+        - Test/phpstan/generated/VisitFactory.stub
     scanFiles:
         - Test/phpstan/generated/ValuesFactory.stub
         - Test/phpstan/generated/FieldChoiceFactory.stub
         - Test/phpstan/generated/FieldDescriptionFactory.stub
+        - Test/phpstan/generated/FieldConditionFactory.stub
         - Test/phpstan/generated/KindDescriptionFactory.stub
         - Test/phpstan/generated/SubmenuDescriptionFactory.stub
+        - Test/phpstan/generated/StartingPartFactory.stub
         - Test/phpstan/generated/ReferenceDescriptionFactory.stub
         - Test/phpstan/generated/PartFactory.stub
         - Test/phpstan/generated/TreeFactory.stub
         - Test/phpstan/generated/ChangeFactory.stub
         - Test/phpstan/generated/DifferenceFactory.stub
+        - Test/phpstan/generated/PartChangeFactory.stub
+        - Test/phpstan/generated/FieldChangeFactory.stub
         - Test/phpstan/generated/MenuFactory.stub
         - Test/phpstan/generated/NewMenuFactory.stub
         - Test/phpstan/generated/MenuDesignFactory.stub
         - Test/phpstan/generated/VersionFactory.stub
+        - Test/phpstan/generated/PublishRequestFactory.stub
+        - Test/phpstan/generated/DraftContentFactory.stub
+        - Test/phpstan/generated/PlacementFactory.stub
         - Test/phpstan/generated/TagsToCleanFactory.stub
         - Test/phpstan/generated/CategoryFactFactory.stub
         - Test/phpstan/generated/PageFactFactory.stub
@@ -33,6 +44,7 @@ parameters:
         - Test/phpstan/generated/ReferenceMatchesFactory.stub
         - Test/phpstan/generated/WrittenLinkFactory.stub
         - Test/phpstan/generated/WrittenPictureFactory.stub
+        - Test/phpstan/generated/WrittenDesignFactory.stub
         - Test/phpstan/generated/WrittenEntryFactory.stub
         - Test/phpstan/generated/WrittenSubmenuFactory.stub
         - Test/phpstan/generated/WrittenTabFactory.stub
@@ -41,9 +53,8 @@ parameters:
         - Test/phpstan/generated/WrittenHeadFactory.stub
         - Test/phpstan/generated/WrittenMenuFactory.stub
         - Test/phpstan/generated/WriteContextFactory.stub
-        - Test/phpstan/generated/CollatorFactory.stub
-        - Test/phpstan/generated/VisitFactory.stub
         - Test/phpstan/generated/VariantFactory.stub
+        - Test/phpstan/generated/PreviewVisitFactory.stub
         - Test/phpstan/generated/FactsOfVisitFactory.stub
         - Test/phpstan/generated/ScheduledSwitchFactory.stub
         - Test/phpstan/generated/ImportedMenuFactory.stub
@@ -51,7 +62,21 @@ parameters:
         - Test/phpstan/generated/ImportPreviewFactory.stub
         - Test/phpstan/generated/ArrivedMenuFactory.stub
         - Test/phpstan/generated/CategoryGroupEntryFactory.stub
+        - Test/phpstan/generated/LinkedThingFactory.stub
+        - Test/phpstan/generated/PictureFileFactory.stub
         - Test/phpstan/generated/NewPartFactory.stub
+        - Test/phpstan/generated/FindingFactory.stub
+        - Test/phpstan/generated/CheckSubjectFactory.stub
+        - Test/phpstan/generated/CheckedTargetFactory.stub
+        - Test/phpstan/generated/HopAnswerFactory.stub
+        - Test/phpstan/generated/AddressAnswerFactory.stub
+        - Test/phpstan/generated/AddressCheckFactory.stub
+        - Test/phpstan/generated/CatalogueCategoryFactory.stub
+        - Test/phpstan/generated/CataloguePageFactory.stub
+        - Test/phpstan/generated/CatalogueFactory.stub
+        - Test/phpstan/generated/ProductGlimpseFactory.stub
+        - Test/phpstan/generated/RightNowFactory.stub
+        - Test/phpstan/generated/FamilyOfThemeFactory.stub
     scanDirectories:
         - ../../../../generated/code
         - ../../../../dev/tests/integration/framework

@@ -18,10 +18,9 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidTreeException;
 /**
  * Finds the references of a decoded tree and of a campaign's changes, wherever they stand
  *
- * A reference is any object whose `k` names a registered kind of reference. A part's own `id`, `k` and `kids`, and
- * a change's `op` and `id`, are the document's structure; every other field of a part or a change is searched, with
- * every object and list inside it. So the walk knows no kind of part and no kind of block: a block kind added
- * tomorrow travels with its references as soon as they are objects with a `k`.
+ * Inside a field, an object whose `k` names a registered reference kind is a reference. A part's own `k`
+ * names its structure even when it shares a code with a reference kind. This applies to the whole subtree
+ * carried by an addition as well as the regular tree.
  *
  * Places are written the way the tree parser writes them: `kids[1].kids[0].link`, `[2].link`.
  */
@@ -36,6 +35,7 @@ class ReferenceWalk
      * The members of a change that name the operation and the part, not what it sets
      */
     public const CHANGE_STRUCTURE = ['op', 'id'];
+    public const PART = 'part';
 
     private const KIDS = 'kids';
 
@@ -136,12 +136,45 @@ class ReferenceWalk
     {
         $exported = [];
         foreach (array_values($changes) as $index => $change) {
-            $exported[] = is_array($change)
-                ? $this->exportFields($change, self::CHANGE_STRUCTURE, $this->index('', $index))
-                : $change;
+            if (!is_array($change)) {
+                $exported[] = $change;
+                continue;
+            }
+            $at = $this->index('', $index);
+            $parts = $this->addedParts($change);
+            $exported[] = $parts === []
+                ? $this->exportFields($change, self::CHANGE_STRUCTURE, $at)
+                : array_replace($change, $this->exportParts($parts, $at));
         }
 
         return $exported;
+    }
+
+    /**
+     * The subtree of an addition, keyed by its member name so it travels like the indexed children of a tree.
+     *
+     * The change parser checks missing or malformed arguments.
+     *
+     * @param array<array-key,mixed> $change
+     * @return array{part: array<array-key,mixed>}|array{}
+     */
+    public function addedParts(array $change): array
+    {
+        $part = $change[self::PART] ?? null;
+
+        return ($change['op'] ?? null) === 'add' && is_array($part) ? [self::PART => $part] : [];
+    }
+
+    /**
+     * The place of a child in a list or of the part carried by an addition
+     *
+     * @param string $path
+     * @param int|string $key
+     * @return string
+     */
+    public function partPath(string $path, int|string $key): string
+    {
+        return is_int($key) ? $this->index($path, $key) : $this->at($path, $key);
     }
 
     /**
@@ -184,7 +217,7 @@ class ReferenceWalk
             if (!is_array($part)) {
                 continue;
             }
-            $at = $this->index($path, (int)$index);
+            $at = $this->partPath($path, $index);
             $exported = $this->exportFields($part, self::PART_STRUCTURE, $at);
             $children = $part[self::KIDS] ?? null;
             if (is_array($children)) {

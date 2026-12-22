@@ -11,10 +11,12 @@ namespace Hryvinskyi\MegaMenu\Model\Editing\Factory;
 
 use Hryvinskyi\MegaMenu\Model\Editing\KindDescriptionFactory;
 use Hryvinskyi\MegaMenu\Model\Editing\ReferenceDescriptionFactory;
+use Hryvinskyi\MegaMenu\Model\Editing\StartingPartFactory;
 use Hryvinskyi\MegaMenu\Model\Editing\SubmenuDescriptionFactory;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\BlockParts;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\StartingPartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Editing\KindDescriptionFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
@@ -30,11 +32,13 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
      * @param KindDescriptionFactory $kinds
      * @param SubmenuDescriptionFactory $submenus
      * @param ReferenceDescriptionFactory $references
+     * @param StartingPartFactory $startingParts
      */
     public function __construct(
         private readonly KindDescriptionFactory $kinds,
         private readonly SubmenuDescriptionFactory $submenus,
-        private readonly ReferenceDescriptionFactory $references
+        private readonly ReferenceDescriptionFactory $references,
+        private readonly StartingPartFactory $startingParts
     ) {
     }
 
@@ -50,7 +54,8 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
         ?Place $placeOfChildren = null,
         array $startingValues = [],
         array $startingChildren = [],
-        ?string $submenuField = null
+        ?string $submenuField = null,
+        array $designFields = []
     ): KindDescriptionInterface {
         return $this->kinds->create([
             'code' => $code,
@@ -62,6 +67,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
             'startingValues' => $startingValues,
             'startingChildren' => $startingChildren,
             'submenuField' => $submenuField,
+            'designFields' => $designFields,
         ]);
     }
 
@@ -74,7 +80,8 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
         string $icon,
         array $fields,
         ?Place $placeOfChildren = null,
-        array $startingValues = []
+        array $startingValues = [],
+        array $designFields = []
     ): KindDescriptionInterface {
         return $this->kinds->create([
             'code' => $code,
@@ -84,6 +91,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
             'places' => [BlockParts::PLACE],
             'placeOfChildren' => $placeOfChildren,
             'startingValues' => $startingValues,
+            'designFields' => $designFields,
         ]);
     }
 
@@ -97,7 +105,7 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
         ?int $maxDepth = null,
         array $requiredFields = [],
         ?Place $placeOfChildren = null,
-        array $startingChildren = []
+        array $startingParts = []
     ): SubmenuDescriptionInterface {
         return $this->submenus->create([
             'code' => $code,
@@ -106,7 +114,24 @@ class KindDescriptionFactoryAdapter implements KindDescriptionFactoryInterface
             'maxDepth' => $maxDepth,
             'requiredFields' => $requiredFields,
             'placeOfChildren' => $placeOfChildren,
-            'startingChildren' => $startingChildren,
+            'startingParts' => $startingParts,
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function startingPart(
+        string $kind,
+        array $values = [],
+        array $parts = [],
+        bool $ofItemCategory = false
+    ): StartingPartInterface {
+        return $this->startingParts->create([
+            'kind' => $kind,
+            'values' => $values,
+            'parts' => $parts,
+            'ofItemCategory' => $ofItemCategory,
         ]);
     }
 

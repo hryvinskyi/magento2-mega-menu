@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Config;
 
+use Hryvinskyi\MegaMenuApi\Api\Config\AddressCheckingInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\LeftOutLinksInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuLoadingInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuLoggingInterface;
@@ -31,7 +32,8 @@ class MegaMenuConfig implements
     MenuLoadingInterface,
     LeftOutLinksInterface,
     VersionKeepingInterface,
-    MenuLoggingInterface
+    MenuLoggingInterface,
+    AddressCheckingInterface
 {
     /**
      * The setting's value that leaves something out of the menu
@@ -128,6 +130,14 @@ class MegaMenuConfig implements
     public function isLogEnabled(): bool
     {
         return $this->isOn($this->scopeConfig->getValue(self::XML_PATH_LOG));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function checksAddresses(): bool
+    {
+        return $this->isOn($this->scopeConfig->getValue(self::XML_PATH_ADDRESS_CHECK));
     }
 
     /**

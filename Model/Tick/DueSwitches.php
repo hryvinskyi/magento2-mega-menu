@@ -17,9 +17,9 @@ use Psr\Log\LoggerInterface;
  * Writes again the written menus whose next change has come: a campaign's start or end, a regular version taking
  * effect
  *
- * Each menu is written once for its store views that are due. A store view whose write fails keeps its next change
- * and is written again by the next pass; the failure is logged and the other menus and store views are still
- * written.
+ * Each menu is written once for its store views that are due; a menu written already in the same pass is passed
+ * over, so it is not written and announced twice. A store view whose write fails keeps its next change and is
+ * written again by the next pass; the failure is logged and the other menus and store views are still written.
  *
  * @phpstan-import-type DueRow from DueWrittenMenusInterface
  */
@@ -41,13 +41,14 @@ class DueSwitches
      * Write the menus of the rows whose next change has come
      *
      * @param list<DueRow> $rows
+     * @param list<int> $passedOver Menus written already in this pass, because a publish of theirs went live
      * @return void
      */
-    public function write(array $rows): void
+    public function write(array $rows, array $passedOver = []): void
     {
         $byMenu = [];
         foreach ($rows as $row) {
-            if ($row['switchDue']) {
+            if ($row['switchDue'] && !in_array($row['menuId'], $passedOver, true)) {
                 $byMenu[$row['menuId']][] = $row['storeId'];
             }
         }

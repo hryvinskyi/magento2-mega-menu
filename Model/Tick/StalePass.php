@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Tick;
 
 use Hryvinskyi\MegaMenu\Model\Stale\StaleMarksInterface;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
+use Magento\Framework\Lock\LockManagerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -20,29 +21,53 @@ use Psr\Log\LoggerInterface;
  * first. The marks are read before the write and removed with the counters read, so a change marked while the menus
  * are written is followed by the next pass. A menu or a store view that cannot be written is logged and the others
  * are still written; a pass in which a write failed keeps the marks it read, so the next pass writes every menu again.
+ *
+ * One pass runs at a time, whoever asks for it: a named lock is held from before the marks are read until they are
+ * removed, so a pass that waited for another finds only the marks that one did not follow.
  */
 class StalePass
 {
+    private const LOCK = 'hryvinskyi_mega_menu_marks';
     private const FAILED = 'A mega menu could not be written when the written menus were marked stale.';
 
     /**
      * @param StaleMarksInterface $marks
      * @param MenuWritingInterface $writing
+     * @param LockManagerInterface $locks
      * @param LoggerInterface $logger
      */
     public function __construct(
         private readonly StaleMarksInterface $marks,
         private readonly MenuWritingInterface $writing,
+        private readonly LockManagerInterface $locks,
         private readonly LoggerInterface $logger
     ) {
     }
 
     /**
-     * Follow the marks there are
+     * Follow the marks there are, unless another pass runs for longer than this one waits
+     *
+     * @param int $wait How long a running pass is waited for, in seconds
+     * @return void
+     */
+    public function run(int $wait = 0): void
+    {
+        if (!$this->locks->lock(self::LOCK, $wait)) {
+            return;
+        }
+        try {
+            $this->follow();
+        } finally {
+            $this->locks->unlock(self::LOCK);
+        }
+    }
+
+    /**
+     * Write every menu for the marks there are, and take the marks away
      *
      * @return void
      */
-    public function run(): void
+    private function follow(): void
     {
         $marks = $this->marks->read();
         if ($marks === []) {

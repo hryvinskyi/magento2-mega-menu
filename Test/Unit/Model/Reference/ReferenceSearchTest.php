@@ -191,8 +191,8 @@ class ReferenceSearchTest extends TestCase
     private function cmsPages(): PageReaderFake
     {
         return new PageReaderFake([
-            new PageFact('bags-and-more', 'Bags and more', K::BASE . 'bags-and-more'),
-            new PageFact('contact', 'Contact us', K::BASE . 'contact'),
+            new PageFact('bags-and-more', 'Bags and more', K::BASE . 'bags-and-more', true),
+            new PageFact('contact', 'Contact us', K::BASE . 'contact', true),
         ]);
     }
 

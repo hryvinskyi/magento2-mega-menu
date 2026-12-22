@@ -5,9 +5,9 @@ The engine of the mega menu: menus, their versions and schedule, display rules, 
 ## What it does for a store
 
 - **A menu** is a named navigation with an identifier (`main-menu`), a place and the store views it serves. Its place is the header, where it takes the theme's own menu once published, or by hand, printed by a widget or a layout block.
-- **Versions.** A *regular* version is numbered, published and never edited. A *draft* is the working copy of the regular menu, at most one for each menu. A *campaign* is a named list of changes laid over the regular menu from a start to an end. Which version is live at an instant is the campaign that started latest among those running, otherwise the regular version in effect. A campaign's end instant is no longer part of it.
+- **Versions.** A *regular* version is numbered, published and never edited. A *draft* is the working copy of the regular menu, at most one for each menu. A *campaign* is a named list of changes laid over the regular menu during its scheduled interval. It can also be saved without dates. Which version is live at an instant is the campaign that started latest among those running, otherwise the regular version in effect. A campaign's end instant is no longer part of it.
 - **The menu is written when something it shows changes, and not when a page asks.** A page reads the written menu from a table of this package and queries nothing of the catalogue. A missing written menu is written on the first request that needs it, by the same writer.
-- **A menu follows the catalogue.** A renamed category, a category added to a category group, a category that ran out of stock or came back, and a CMS page or block that changed reach the written menu within two cron runs, with no publish.
+- **A menu follows the catalogue.** A renamed category, a category added to a category group, a category that ran out of stock or came back, and a CMS page or block that changed reach the written menu with no publish: as soon as the Admin has answered when a person makes the change there, within two cron runs when an import, an API call or a console command does.
 - **A draft is edited by a screen that knows no kind by name.** Every kind of part, shape of submenu and kind of reference describes itself (`describe()`), and the admin module's editor draws its forms and decides its drops from those descriptions. A kind another module adds is edited with no change to the editor. The engine also answers what the editor asks of the shop: a search over the categories and pages a menu can link to, the whole menu of a draft written for a store view in memory, a category group as a screen reads it, and the links a group becomes.
 - **A draft saved while two people edit one menu is checked.** A save names the revision of the draft it read, and a save made against a revision the draft no longer holds is refused (`Exception\StaleDraftException`) with nothing stored.
 - **Display rules** show a part to some visitors only: by customer group, by date, by the type of page, by the category page or the CMS page. A part whose rule fails is not written into the page at all, with everything inside it.
@@ -27,14 +27,24 @@ A category is **empty** when nothing a visitor can buy is in it or below it, as 
 | Change | Reaches the written menu |
 |---|---|
 | A menu published, placed, renamed or deleted | At once, in the same request. |
-| A category, a CMS page or a CMS block saved, moved or deleted (the events `catalog_category_save_after`, `catalog_category_delete_after`, `category_move`, `cms_page_save_after`, `cms_page_delete_after`, `cms_block_save_after`, `cms_block_delete_after`) | Within two cron runs. A product save is no signal. |
-| A category that became empty or stopped being empty (the availability package's listener) | Within two cron runs. A change of a figure alone is no signal. |
-| The module's settings saved in the admin, and the sections **Inventory**, **Catalog** and **Web** | Within two cron runs. The module's own section also cleans the cached pages of the saved scope at once. |
+| A category, a CMS page or a CMS block saved, moved or deleted (the events `catalog_category_save_after`, `catalog_category_delete_after`, `category_move`, `cms_page_save_after`, `cms_page_delete_after`, `cms_block_save_after`, `cms_block_delete_after`) | Once the Admin has answered, for a change a person makes there; within two cron runs for any other change. A product save is no signal. |
+| A category that became empty or stopped being empty (the availability package's listener) | Once the Admin has answered, for a change a person makes there; within two cron runs for any other change. A change of a figure alone is no signal. |
+| The module's settings saved in the admin, and the sections **Inventory**, **Catalog** and **Web** | Once the Admin has answered. The module's own section also cleans the cached pages of the saved scope at once. |
 | A campaign's start or end | Within one cron run. |
+| A scheduled publication | The version takes effect at its UTC start. The minute job applies the placement and triggers a rewrite. |
 | A day a display rule names | The pages of the menu are cleaned within one cron run of the store's calendar reaching that day. |
 | The nightly job (03:40) | Product counts, the products of products blocks and the values of filter links are worked out again. |
 
-Figures follow a slower rhythm than structure. Names, addresses, order and presence follow the catalogue within two cron runs. Product counts, the products of a products block and the values of filter links are worked out when a menu is written again: every night, at each publish, when a category, a CMS page or a CMS block is saved, and when a category becomes empty or stops being empty. A product save, a price change or a stock change that leaves every category as it was does not write a menu again.
+**A person's change in the Admin is followed at once.** `Plugin\FollowChangesAfterResponse` runs after the answer to every POST request of the Admin was sent, so the save itself takes no longer:
+
+1. The session is closed and, under PHP-FPM or LiteSpeed, the connection is ended. On another server the answer is flushed and the connection stays open until the work is done.
+2. Failed cache purges are retried.
+3. The availability of what the request changed is counted, up to 100 products and 100 categories (`RequestRecountInterface` of the availability package). A category that ran empty by it leaves a mark.
+4. When there are marks, every menu is written once for all of them. The cached pages are cleaned when what they print changed.
+
+A request that changed nothing the menus show costs a few short queries at this point. A page opened between the answer and the end of the write still shows the menu of before. Of two saves at the same time, the second waits up to 30 seconds for the write of the first, and writes again only when a mark is left. What fails is logged in `var/log/exception.log` and never reaches the save; the marks stay for the next change or the minute job. An import, an order, an API call, a console command, a queue consumer (**Update attributes** on the product grid runs in one) and a change of more than 100 products or 100 categories are followed by the minute job.
+
+Figures follow a slower rhythm than structure. Names, addresses, order and presence follow the catalogue as the table says. Product counts, the products of a products block and the values of filter links are worked out when a menu is written again: every night, at each publish, when a category, a CMS page or a CMS block is saved, and when a category becomes empty or stops being empty. A product save, a price change or a stock change that leaves every category as it was does not write a menu again.
 
 **Cached pages are cleaned only when what they print changed.** After a rewrite the old and the new written menu are compared, and the menu's cache tags are cleaned only when they differ (the header's tag only in the three cases listed under *Registrations*). A stock change that leaves a category neither empty nor newly filled cleans nothing.
 
@@ -44,7 +54,7 @@ Figures follow a slower rhythm than structure. Names, addresses, order and prese
 
 - Magento Open Source or Adobe Commerce 2.4.x. The family is built and tested on 2.4.9.
 - PHP 8.1 to 8.5, and the `intl` extension (category groups sort "A to Z" by the store view's language).
-- `hryvinskyi/magento2-mega-menu-api`, `hryvinskyi/magento2-expression-tree`, `hryvinskyi/magento2-category-availability` and `hryvinskyi/magento2-clock`, each `^1.0`, and `psr/log` and `symfony/console`.
+- `hryvinskyi/magento2-mega-menu-api`, `hryvinskyi/magento2-expression-tree`, `hryvinskyi/magento2-category-availability` `hryvinskyi/magento2-icons` and `hryvinskyi/magento2-clock`, each `^1.0`, and `psr/log` and `symfony/console`.
 - The platform's Backend, Catalog, Catalog Inventory, CMS, Config, Cron, Customer, EAV, Sales, Store, Swatches and Theme modules.
 - **The platform's cron, every minute.** See *Cron*.
 
@@ -54,7 +64,7 @@ Run from the Magento root. `hryvinskyi/magento2-mega-menu-pack` installs this pa
 
 ```bash
 composer require hryvinskyi/magento2-mega-menu
-bin/magento module:enable Hryvinskyi_Clock Hryvinskyi_ExpressionTree Hryvinskyi_CategoryAvailability Hryvinskyi_MegaMenuApi Hryvinskyi_MegaMenu
+bin/magento module:enable Hryvinskyi_Clock Hryvinskyi_Icons Hryvinskyi_ExpressionTree Hryvinskyi_CategoryAvailability Hryvinskyi_MegaMenuApi Hryvinskyi_MegaMenu
 bin/magento setup:upgrade
 bin/magento setup:di:compile  # production mode only
 bin/magento cache:flush
@@ -62,13 +72,14 @@ bin/magento cache:flush
 
 `setup:upgrade` creates the tables listed under *Stored data*. Verify: `bin/magento module:status Hryvinskyi_MegaMenu` prints `Hryvinskyi_MegaMenu : Module is enabled`, and `bin/magento hryvinskyi:mega-menu:publish --help` describes the command.
 
-On its own the engine changes nothing a visitor sees. A menu is created on the admin page of the admin module, printed by the storefront module, and published and placed with the commands below. `hryvinskyi/magento2-mega-menu-pack` installs both with the engine.
+The engine supplies the services behind the Admin editor and **Versions**. The editor saves a draft's tree, Design and placement, including display rules, screen visibility and column widths. Publishing applies the draft immediately or at a scheduled time. Campaigns store changes to the regular tree and can be saved without dates. The console commands below also publish and place menus. `hryvinskyi/magento2-mega-menu-pack` includes both the Admin and Storefront modules.
 
-## What this release does not have
+The editor and Versions send the reviewed draft revision for both immediate and scheduled publication. The engine checks it under the menu lock before replacing a pending publication. A mismatch returns HTTP 409 `stale_draft` and leaves the schedule intact.
 
-- **The editor changes a menu's tree and nothing else.** A menu's draft starts from a seed (below) and is edited in the admin module's editor. A menu's Design (alignment, capitals, what opens a submenu, the animation, the phone behaviour, when pictures and submenus load, the breakpoint its bar starts at) is set by an import only, and no screen edits a display rule, the screens a part is hidden on or a column's width for each screen: the editor keeps them as they are.
-- **No versions page and no scheduled publish from the admin.** A menu is published and placed from the console. A campaign arrives by import, and the engine switches to it and back by the clock.
-- **No overview and no checks, no click totals, no suggestions.**
+A scheduled start must still be in the future after the menu is locked. Only a strictly future publication can be canceled or replaced. While a due version awaits placement, publishing compares the draft with that version's effective placement. An immediate publication supersedes any outstanding placements and keeps version numbering intact. Repeated store IDs count once.
+
+## Export limits
+
 - **A banner's picture does not travel in an export file.** The file names the picture by its path in the media folder; copy the file to the other shop's media folder by hand.
 - **A live menu's unpublished draft is not exported.**
 
@@ -87,7 +98,18 @@ On its own the engine changes nothing a visitor sees. A menu is created on the a
 | **Submenus** | `hryvinskyi_mega_menu/loading/submenus` | default, website, store view | `page` (**With the page**) | `needed` is **When first needed**. A menu can set its own in its Design. The storefront module's README says what each costs and gives. |
 | **Hover Opens After** | `hryvinskyi_mega_menu/loading/hover_delay` | default, website, store view | `150` | Milliseconds, 0 to 1000. A value outside it is refused when saved, and the reader clamps a stored one into it. |
 | **Keep Published Versions** | `hryvinskyi_mega_menu/versions/keep` | default | `25` (**The last 25 of each menu**) | `10` is **The last 10 of each menu**, `0` is **All**. A version that is live or scheduled is never removed. |
-| **Log Publishing and Switching** | `hryvinskyi_mega_menu/developer/log` | default | `0` (**No**) | **Yes** writes each publish and each scheduled switch to `var/log/mega_menu.log`, with the cache tags it cleaned. |
+| **Log Publishing and Switching** | `hryvinskyi_mega_menu/developer/log` | default | `0` (**No**) | **Yes** writes each publish and each scheduled switch to `var/log/mega_menu.log`, one line each, with every cache tag it cleaned. |
+| **Check Addresses Outside the Shop** | `hryvinskyi_mega_menu/checks/addresses` | default | `1` (**Yes**) | `0` stops outbound checks. The editor reports unchecked links. |
+| **Start At** | `hryvinskyi_mega_menu/catalog/check_external_time` | default | `03:10` | Local default store time, in 24-hour HH:mm form. |
+| **Count Clicks** | `hryvinskyi_mega_menu/clicks/enabled` | default, Website | `1` | Store daily aggregates of clicks and of opened submenus. **No** stops the data layer events too. |
+| **Count Only With Consent for Statistics** | `hryvinskyi_mega_menu/clicks/consent` | default, Website | `1` | Consult installed consent guards for both channels. Without a guard, eligible clicks qualify. |
+| **Also Send to the Data Layer** | `hryvinskyi_mega_menu/clicks/data_layer` | default, Website | `1` | Enable the optional event publisher. It runs only while **Count Clicks** is **Yes**. |
+| **Keep Daily Totals For** | `hryvinskyi_mega_menu/clicks/keep_months` | default | `25` | `13` or `25` months, or `0` to keep all history. |
+| **Look for Suggestions** | `hryvinskyi_mega_menu/suggestions/look` | default | `nightly` | `nightly`, `asked` for manual requests or `never`. With `never` the storefront counts no searches. |
+| **Use AI Models** | `hryvinskyi_mega_menu/suggestions/ai` | default | `1` | Permit requests through a configured provider. |
+| **Translate Titles** | `hryvinskyi_mega_menu/suggestions/ai_translate` | default | `1` | Allow model proposals for missing translations. |
+| **Propose Wording and Regrouping** | `hryvinskyi_mega_menu/suggestions/ai_wording` | default | `1` | Allow shorter wording and alternative groupings. |
+| **Outline the Parts of the Menu on the Storefront** | `hryvinskyi_mega_menu/developer/outline` | default, Website, Store view | `0` | Show part IDs and rules for explicitly allowed developer IP addresses. |
 
 `bin/magento config:set` takes the stored value (`hide`, `needed`, `1`), not the label. **A setting saved with `bin/magento config:set` cleans no cached page and writes no menu again**, because the platform fires no event for it: flush the page cache afterwards (`bin/magento cache:clean full_page`), and the menus follow at the next nightly write or at a publish. A setting saved in the admin does both.
 
@@ -97,9 +119,10 @@ The package declares the resources, and the admin module checks them. Give a rol
 
 | Resource id | Title | Where in the tree | Opens |
 |---|---|---|---|
-| `Hryvinskyi_MegaMenu::view` | **See the module** | **Content** > **Elements** | The menu, the page **Menus** and the editor of a menu, read-only. |
-| `Hryvinskyi_MegaMenu::menus` | **Change menus** | below **See the module** | Creating, renaming, duplicating and deleting a menu, export and import, and changing a menu's draft in the editor. |
-| `Hryvinskyi_MegaMenu::publish` | **Publish and schedule** | below **See the module** | Nothing in this release: publishing is a console command, which checks no permission. |
+| `Hryvinskyi_MegaMenu::view` | **See the module** | **Content** > **Elements** | View dashboards, menus, editor, versions, comparisons, suggestions and reports. |
+| `Hryvinskyi_MegaMenu::suggestions` | **Answer suggestions** | below **See the module** | Request or reject a review. Acceptance also requires **Change menus**. |
+| `Hryvinskyi_MegaMenu::menus` | **Change menus** | below **See the module** | Manage menus, export and import, retain preview content, save drafts, copy campaigns, save and delete undated campaigns. |
+| `Hryvinskyi_MegaMenu::publish` | **Publish and schedule** | below **See the module** | Publish, cancel a future publication, restore a regular version as the draft, schedule, unschedule or end a campaign. Saving or deleting a dated campaign requires both permissions. |
 | `Hryvinskyi_MegaMenu::config` | **Change the settings** | **Stores** > **Settings** > **Configuration** | The section **Mega Menu** of the configuration. |
 
 ## Console commands
@@ -117,7 +140,7 @@ bin/magento hryvinskyi:mega-menu:place <identifier> --store=<store view code> --
 bin/magento hryvinskyi:mega-menu:place <identifier> --manual
 ```
 
-Places a menu in the header of the store views named (repeat `--store`), or by hand (`--manual`: a widget or a layout block prints it). A header menu needs at least one `--store`. It prints where the menu is now. A menu that is not live yet takes those headers when it is published. An unknown store view code exits with 1.
+Places a menu in the header of the store views named (repeat `--store`), or by hand (`--manual`: a widget or a layout block prints it). A header menu needs at least one `--store`. It prints where the menu is now. A menu that is not live yet takes those headers when it is published. The placement also goes into the draft and into a version that waits for its time, and closes a request to publish the draft. An unknown store view code exits with 1.
 
 ```bash
 bin/magento hryvinskyi:mega-menu:import <file> --keep-missing-as-address
@@ -129,23 +152,40 @@ Imports every menu of an export file as a draft. A link to a category or CMS pag
 
 | Table | Holds |
 |---|---|
-| `hryvinskyi_mega_menu` | `menu_id`, `code` (unique), `name`, `place` (`header`, `manual`), `design` (JSON), `updated_at`, `updated_by`. |
+| `hryvinskyi_mega_menu` | `menu_id`, `code` (unique), `name`, `place` (`header`, `manual`), `updated_at`, `updated_by`. |
 | `hryvinskyi_mega_menu_store` | The store views a menu serves: `menu_id`, `store_id`. |
 | `hryvinskyi_mega_menu_header` | The header slot: `store_id` (primary key), `menu_id`. One menu for each store view. |
-| `hryvinskyi_mega_menu_version` | `version_id`, `menu_id`, `kind` (`regular`, `draft`, `campaign`), `number`, `name`, `tree` (JSON), `changes` (JSON), `live_from`, `starts_at`, `ends_at`, `saved_at`, `saved_by`, `note`, `revision` (how many times the tree was stored, from 1; a save of a draft names it). |
-| `hryvinskyi_mega_menu_written` | The written menu: `menu_id`, `store_id` (primary key together), `revision`, `bar_hash`, `submenus_hash`, `rules`, `flags`, `document`, `rule_dates`, `next_change_at`, `written_at`, `checked_on`. Its `revision` is a hash of what a store view is shown, not the version's counter. |
+| `hryvinskyi_mega_menu_version` | `version_id`, `menu_id`, `kind` (`regular`, `draft`, `campaign`), `number`, `name`, `tree` (JSON), `changes` (JSON), `design`, `placement`, `applied_at`, `live_from`, `starts_at`, `ends_at`, `saved_at`, `saved_by`, `note`, `revision` (save count from 1, including saves of the draft's tree, Design or placement and each campaign's own changes). |
+| `hryvinskyi_mega_menu_written` | The written menu: `menu_id`, `store_id` (primary key together), `revision`, `bar_hash`, `submenus_hash`, `styles_hash`, `rules`, `flags`, `document`, `rule_dates`, `next_change_at`, `written_at`, `checked_on`. Its `revision` is a hash of what a store view is shown, not the version's counter. |
+| `hryvinskyi_mega_menu_address_check` | `url_hash` (primary key), `url`, `checked_at`, `status_code`, `outcome`. |
+| `hryvinskyi_mega_menu_switched_off` | Since when a CMS page or a category is switched off: `kind`, `reference` and `store_id` (primary key together; 0 for every store view), `switched_off_at`. A thing that is on again has no row. |
+| `hryvinskyi_mega_menu_search_term` | What visitors search for: `store_id`, `search_day` (a day of the store view), `category_id` (the category the search began in, 0 for none) and `term` (primary key together), `searches`. A row leaves after the 30 days a review reads. |
 | `hryvinskyi_mega_menu_stale` | Why the written menus must be written again: `reason` (primary key: `catalogue`, `availability`, `settings`, `nightly`), `mark`, `marked_at`. |
 
-Instants are stored in UTC. No table holds a customer, a session or an address. Every table goes with its menu or its store view. A banner's pictures are resized into `pub/media/mega_menu/cache/<width>x<height>/`, and the log is `var/log/mega_menu.log`.
+Instants are stored in UTC. The address check stores full URLs, including queries. A banner's pictures are resized into `pub/media/mega_menu/cache/<width>x<height>/`, and the log is `var/log/mega_menu.log`.
+
+Magento's `flag` table holds outstanding publication notifications under `hryvinskyi.megamenu.published.<versionId>` and failed writer purges under `hryvinskyi.megamenu.purge.<id>`. The latter store the exact list of cache tags as JSON in `flag_data`. A later write can find no change and produce no tags, so the minute job retries each saved batch and removes it only on success.
+
+A search is kept as text that anybody may have typed. It is stored in small letters with single spaces, 2 to 64 characters long. A text with an `@` or five digits in a row is never kept, because it may be an address, a telephone or an order number. No visitor, session or address is stored with it.
 
 ### Cron
 
 | Job | Schedule | Does |
 |---|---|---|
-| `hryvinskyi_mega_menu_tick` | `* * * * *` | Writes the menus that are stale, switches a menu whose campaign started or ended, and cleans the pages of a menu whose display rule names a day that has come. |
-| `hryvinskyi_mega_menu_nightly` | `40 3 * * *` | Marks every menu for a rewrite, so that figures are worked out again. |
+| `hryvinskyi_mega_menu_tick` | `* * * * *` | Retries failed writer purges, rewrites stale menus, applies due publications, delivers outstanding notifications, switches campaigns and invalidates pages affected by date rules. |
+| `hryvinskyi_mega_menu_nightly` | `40 3 * * *` | Marks every menu for a rewrite. |
+| `hryvinskyi_mega_menu_check_addresses` | `* * * * *` | Once per day, from the first run at or after the configured local time, checks absolute HTTP and HTTPS links, in as many runs as it takes. |
+| `hryvinskyi_mega_menu_suggestions` | `* * * * *` | Processes queued proposal requests. |
+| `hryvinskyi_mega_menu_suggestions_nightly` | `20 3 * * *` | Removes the searches older than a review reads, and queues reviews when nightly reviews are enabled. |
+| `hryvinskyi_mega_menu_click_cleanup` | `20 3 * * *` | Removes daily totals of clicks and of openings outside the retention window. |
 
-Both run in the cron group `default`. **Cron must run.** While it is down the written menus stay as they were last written: a category that became empty stays in the menu, and a campaign does not switch. The settings screen says when cron last ran (`ScheduledWorkInterface::lastRunAt()`).
+Run the `hryvinskyi_mega_menu` group every minute. The separate `hryvinskyi_category_availability` group updates stock counts. Settings shows the last menu tick through `ScheduledWorkInterface::lastRunAt()`.
+
+`DuePublishes` processes placements by `live_from` and then `version_id`. If a placement fails, later placements for the same menu or any requested header wait for the next run. Each deferred placement also holds its own menu and requested headers for the rest of the pass. Independent placements proceed.
+
+A typed path of the shop is not requested when a draft is checked. It is looked up in the shop's routes, URL rewrites and CMS pages, for each store view, and a path the shop has nothing at is an error at once. A path only a visit can judge, such as a file or a path another module's router may answer, waits for the nightly check. More lookups are added in the argument `lookups` of `Model\Check\Address\ShopPaths`.
+
+The address check runs separately in `hryvinskyi_mega_menu_checks`. A run checks up to 500 URLs, unchecked first and then oldest first, and stops starting checks after ten minutes; the next runs go on until every URL was checked once that night. It rejects credentials and hosts without exclusively public addresses at every hop. It allows up to three redirects within a five-second request budget. Set **Check Addresses Outside the Shop** to **No** to disable it.
 
 ## The stored tree
 
@@ -173,7 +213,7 @@ A version holds its tree as JSON. The document is `{"v": 1, "kids": [...]}`, and
 
 - **A title** (`t`, and `alt`, `kicker`, `cta` of a banner) is a map from a store view code to text, with `*` for the default: the store view's text if there is one, otherwise `*`, otherwise the name of the category or page the part links to. A category's or page's name is never copied into a menu.
 - **A reference** (`link`, `root`, `cat`, and the `src` of an item) is always an object whose `k` names its kind: `{"k": "cat", "id": 12}` (a category by its row id), `{"k": "cms", "id": "contact"}` (a CMS page by its identifier), `{"k": "url", "u": "/x"}` (an address: a path, an absolute `http` or `https` address, a `#` anchor, `mailto:` or `tel:`), `{"k": "none"}`, and for what a block reads `{"k": "root"}` (the store view's root category) and `{"k": "tab"}` (the category of the tab the block is in). Each field takes only some of the kinds, named in the table below. The `src` of a `products` block is not a reference: it is the plain code of a product source.
-- **A screen** field (`hide`, `bw`) is keyed by breakpoint set and then by the theme's breakpoint name, because two sets can have a breakpoint of the same name and another width: `"hide": {"standard": {"xl": true}}` hides a part on `xl` in the set `standard`, and `"bw": {"standard": {"l": 4}}` makes a column 4 of 12 from `l`.
+- **A screen** field (`hide`, `bw`) is keyed by breakpoint set and then by the theme's breakpoint name, because two sets can have a breakpoint of the same name and another width: `"hide": {"standard": {"xl": true}}` hides a part on `xl` in the set `standard`, and `"bw": {"standard": {"l": 4}}` makes a column 4 of 12 from `l`. The `phone` key in `hide` applies below the bar breakpoint.
 
 | Kind `k` | Stands | Fields |
 |---|---|---|
@@ -203,7 +243,7 @@ A fact about the page is not given for a visit that is no page in particular, so
 
 ### A menu's Design
 
-A menu's `design` is JSON with these keys, all optional: `align` (`center` or `left`), `caps` (true or false; default true), `from` (the breakpoint the bar starts at, for each breakpoint set: `{"standard": "l"}`), `trigger` (`hover` or `click`), `anim` (`fade`, `shift` or `none`), `mobile` (`drill` or `accordion`), `images` (`open` or `page`; empty follows the setting) and `submenus` (`page` or `needed`; empty follows the setting). A key the reader does not know is refused with its place.
+A menu's `design` is JSON with these keys, all optional: `align` (`center` or `left`), `caps` (true or false; default true), `from` (the breakpoint the bar starts at, for each breakpoint set: `{"standard": "l"}`), `trigger` (`hover` or `click`), `anim` (`fade`, `shift` or `none`), `mobile` (`drill` or `accordion`), `images` (`open` or `page`; empty follows the setting) and `submenus` (`page` or `needed`; empty follows the setting). The `hl` accent accepts an empty string or `#` and six hex digits. The `bottom` flag enables the phone bottom bar and defaults to false. A key the reader does not know is refused with its place.
 
 ### New menus
 
@@ -237,19 +277,21 @@ The identifier is worked out from the name: the name is lower-cased byte by byte
 }
 ```
 
-The first member names the format and holds its number. A category is `{"k": "cat", "path": "<URL key path>", "address": "<address>"}` and a CMS page `{"k": "cms", "id": "<identifier>", "address": "/<identifier>"}`; each is read back by its path or identifier, so a link lands on the category with the same URL key path in a shop whose row ids differ. Instants are UTC. The limits are 2 MiB for the text, 40 levels of nesting, 50 menus, 50 campaigns for each menu and 5,000 references.
+The first member names the format and holds its number. A category is `{"k": "cat", "path": "<URL key path>", "address": "<address>"}` and a CMS page `{"k": "cms", "id": "<identifier>", "address": "/<identifier>"}`; each is read back by its path or identifier, so a link lands on the category with the same URL key path in a shop whose row ids differ. Instants are UTC. A campaign has both `starts_at` and `ends_at` or neither; a campaign without dates is written without both members and arrives without dates. A campaign with one of them, or whose `ends_at` is not after its `starts_at`, is refused with the place of the date. The limits are 2 MiB for the text, 40 levels of nesting, 50 menus, 50 campaigns for each menu and 5,000 references.
 
 A menu arrives as "‹name› (imported)" with the next free identifier, the file's place and Design, no store view, its draft and its campaigns. Nothing is live, no page is purged. A file whose first member is not `mega_menu_export` is refused as not a menu export, with the name of the member it starts with, and nothing is written.
 
+Campaign imports adjust positions for omitted siblings. When a surviving addition reuses an omitted part's ID, the importer removes the old slot before calculating the new position. Later additions count the replacement once.
+
 ## Limits
 
-- **Everything that follows the catalogue and the schedule runs from cron.** See *Cron*.
+- **The schedule runs from cron, and so does what no person changes in the Admin.** Campaigns, scheduled publications, date rules, orders, imports, API calls, console commands and queue consumers wait for the minute job. See *Cron*.
+- **With the indexers on Update by Schedule, a category's own product list waits for the index cron.** A category that got its first products on its own page counts as empty until then. A product's own save is followed at once.
 - **`bin/magento config:set` writes no menu again and cleans no page.** See *Configuration*.
 - **Changing the root category of a store** is not a signal of its own. The written menus follow it at the nightly write, or at once when any category is saved.
 - **Pictures.** The platform's GD image adapter cannot open `.webp`, so a banner whose source is a `.webp` file is left out of the written menu (and logged). Nothing removes the files in `pub/media/mega_menu/cache` that were made from a source since replaced. A media folder that is not on the local disk has not been tried.
 - **A products block.** A menu with a products block carries the cache tags of the products it shows (`cat_p_<id>`, and the bare `cat_p` that the platform cleans when every product may have changed), so the cached pages that print the block are rebuilt when a product changes. The storefront module's README says how to keep that off the pages.
 - **The "Best sellers" source** reads the orders of the last 30 days once for every products block of every tab, store view and menu at each write. On a shop with many orders that is the first place to look when a write is slow.
-- **A menu's Design cannot be saved through a contract yet.** An import sets it.
 - **A link to a category is built from the store view's own configuration**, not from the platform's link base: a store view whose base address is left at `{{base_url}}` takes the platform's answer.
 
 ## Registrations
@@ -257,11 +299,12 @@ A menu arrives as "‹name› (imported)" with the next free identifier, the fil
 | Where | What |
 |---|---|
 | Preferences | Every contract of `hryvinskyi/magento2-mega-menu-api` and the engine's own stores and services. |
-| Event `hryvinskyi_mega_menu_live_changed` | Fired after a commit when a live menu is published, placed, renamed or deleted, or when a campaign of a live menu is saved or deleted, with `menu_id`, `reason` (`published`, `placed`, `renamed`, `deleted`, `switched`) and `store_ids` (the store views whose header changed hands). `Observer\FollowLiveChange` writes the menu again. Treat a reason your listener does not know as "something of this menu changed": the list grows with the versions the module learns to switch between. This module's own reactions are wired per reason (`Model\Write\LiveChange\LiveChangeReactions`), so a module that announces a reason of its own adds its own reaction too. |
+| Event `hryvinskyi_mega_menu_live_changed` | Carries `menu_id`, `reason` (`published`, `placed`, `renamed`, `deleted` or `switched`) and `store_ids` for affected headers. On a live menu, scheduling, replacing or canceling a future publication dispatches `switched` with empty `store_ids` after commit. Immediate and scheduled publications purge headers and dispatch the event after commit. The minute job records the scheduled announcement and affected store views in the placement transaction. If delivery fails or the job stops before acknowledgement, the next run retries delivery without applying the placement again. Listeners must tolerate repeat delivery. `Observer\FollowLiveChange` routes each reason through `Model\Write\LiveChange\LiveChangeReactions`. Register a reaction for any new reason. |
 | Events of the catalogue and CMS | `catalog_category_save_after`, `catalog_category_delete_after`, `category_move`, `cms_page_save_after`, `cms_page_delete_after`, `cms_block_save_after`, `cms_block_delete_after` (`Observer\MarkCatalogueStale`). |
 | Events of the settings | `admin_system_config_changed_section_hryvinskyi_mega_menu` (`Observer\FollowOwnSettingsSaved`, a virtual type of `Observer\FollowSettingsSaved` with the reaction that also cleans the pages of the saved scope), and `..._cataloginventory`, `..._catalog`, `..._web` (`Observer\FollowSettingsSaved`). |
 | Pool `Hryvinskyi\CategoryAvailability\Model\ChangeListenerPool` | Item `hryvinskyi_mega_menu`: marks the written menus stale when a category became empty or stopped being empty. |
-| Cache tags | `mgm_<menu id>` (what the bar prints), `mgm_s_<menu id>` (the submenus) and `mgm_h_<store view id>` (the header of a store view, which every page of the store view carries). A header that changes hands is purged by the live change itself, before the event is dispatched. A write cleans the header tag in three cases only: the first write of a menu for a store view, a menu that starts or stops having a display rule about the page, and the removal of a written menu from a store view. Saving the module's own section of the configuration cleans it too, for the scope saved. |
+| Plugin on `Magento\Framework\App\Response\Http` (Admin only) | `Plugin\FollowChangesAfterResponse`, after `sendResponse()`: follows a person's change once it is answered (*What rewrites a written menu*). |
+| Cache tags | `mgm_<menu id>` (what the bar prints, and the address of the menu's own stylesheet beside it), `mgm_st_<menu id>` (that stylesheet), `mgm_s_<menu id>` (the submenus) and `mgm_h_<store view id>` (the header of a store view, which every page of the store view carries). A header that changes hands is purged by the live change itself, before the event is dispatched. A write cleans the header tag in three cases only: the first write of a menu for a store view, a menu that starts or stops having a display rule about the page, and the removal of a written menu from a store view. Saving the module's own section of the configuration cleans it too, for the scope saved. |
 | Tables | The six above. |
 | Cron | The two jobs above. |
 | Console | The three commands above. |
@@ -359,7 +402,7 @@ The two registries are filled by a storefront module. The storefront module's RE
 
 ### Describe a kind so the editor can edit it
 
-A block kind, a structural kind, a shape of submenu and a reference kind each answer `describe()`, built with `Api\Editing\KindDescriptionFactoryInterface` and `FieldDescriptionFactoryInterface`, which a kind takes by interface. A description names the kind's fields, each with one of eleven types (`text`, `flag`, `number`, `choice`, `titles`, `reference`, `rule`, `screens`, `widths`, `record`, `records`), the places the kind may stand in, what it holds, the fields a new part starts with and the kinds it starts out holding. The editor draws the first eight types and shows the last three as unchangeable, keeping their values.
+A block kind, structural kind, submenu shape or reference kind describes itself through `describe()`. The factories in `Api\Editing` define fields, groups, display conditions and starting values. A part can also describe its own Design under `ds`. The editor uses `Data\Editing\FieldType` for controls including rules, screen visibility, column widths, colors, icons and pictures.
 
 - **It agrees with `check()`.** A field a description calls required is a field `check()` refuses a part without, and a place it names is a place the kind accepts. The editor mirrors the rules for feedback and the engine checks again on save, naming the place of a fault.
 - **A field left out of the description is kept.** The editor writes a part back with every field it does not draw as it found it.
@@ -371,11 +414,23 @@ A block kind, a structural kind, a shape of submenu and a reference kind each an
 
 `Api\LinkSearchInterface::find()` asks every reference kind that implements `Api\Reference\ReferenceSearchInterface`, in the order they are registered, and passes over the rest. The engine's `cat` (categories enabled and in the store view's catalogue, by name) and `cms` (pages enabled and assigned to the store view, by title) kinds search; `url`, `none`, `root` and `tab` name nothing a person could look for and do not. A kind answers at most the limit it is given, and a page of the search says whether another follows without counting the catalogue.
 
+### List the catalogue for a screen
+
+`Api\Reference\CatalogueListInterface::of()` lists every category below the store view's root category, switched-off ones too, depth first: a category is followed by the categories below it, and siblings keep the catalogue's order. A category stands at depth 1 directly below the root. Its name, address and product count are the ones `Api\Editing\LinkedThingsInterface` gives a reference to it, from the same readers: the count is of the products in stock when the shop hides products out of stock, otherwise of all the products its page lists. A category is marked as named in the view's own words when the view holds a value of `name` of its own. CMS pages come one per identifier, a switched-on page before a switched-off one and a page assigned to the view before one assigned to every view, with switched-off ones marked.
+
+`isTabEligible()` requires an active category with stock in its branch, independently of the displayed count. Tabs ignore **Include in Menu**. Automatic groups check `isIncluded()`, activity, the group's visibility rules and branch stock when `hideEmpty` is enabled.
+
+`Api\Product\ProductsRightNowInterface::of()` runs the product source the block names with the facts of a write for the store view, outside any tab, and names each product the view has, in the source's order. A product the view does not have is left out.
+
 ### Editing a draft
 
-`Api\Version\VersionEditingInterface::saveDraft()` takes the revision the caller read the draft at. The draft's row is locked inside one transaction, the revision is compared, and the tree is replaced with the revision raised by one, or `Exception\StaleDraftException` is thrown and nothing is stored. A caller that passes no revision (an import, a command) replaces the draft as it stands. A save stamps the menu's `updated_at` and `updated_by` and changes nothing a visitor sees: no menu is written, no stale mark is set, no cache tag is cleaned and no event is dispatched.
+`Api\Version\VersionEditingInterface::saveDraft()` takes `Data\Version\DraftContentInterface` and the revision the caller read the draft at. The draft's row is locked inside one transaction, the revision is compared, and the draft's revision increases by one even for a Design or placement change alone, or `Exception\StaleDraftException` is thrown and nothing is stored. A caller that passes no revision (an import, a command) replaces the draft as it stands. A save stamps the menu's `updated_at` and `updated_by` and changes nothing a visitor sees: no menu is written, no stale mark is set, no cache tag is cleaned and no event is dispatched.
 
 `Api\DraftMenuInterface::menuOf()` writes the draft for a store view with the writer a publish uses and hands the result back in memory. `Api\Editing\CategoryGroupViewInterface` and `CategoryGroupConversionInterface` answer from the same rule that decides what a category group prints (`Model\Write\CategoryGroup`), which names the reason it leaves a subcategory out, so what a screen says is left out is what the storefront leaves out. Turning a group into links emits references to the categories and the titles and badges typed for them, never one store view's names, and only for a group standing in a column.
+
+`Api\Version\VersionEditingInterface::saveCampaignTree()` takes the full edited tree and the key from `Api\Version\MenuVersionsInterface::campaignBaseKey()` for its base. The base is the regular version in effect or the draft before first publication. A replacement also requires the campaign's revision.
+
+`Api\Preview\KeptDraftsInterface` retains a menu-specific copy in the application cache for 15 minutes. After a flush an editable preview posts again. A view-only campaign needs another load of the same version. `Api\Preview\KeptDraftMenuInterface` builds the preview in memory. `Api\Check\MenuChecksInterface` runs the configured providers on the retained content.
 
 ## Versioning
 
@@ -391,4 +446,4 @@ Run from the Magento root.
 
 ## Translations
 
-The wording ships in `en_US` and 25 more locales: the official languages of the European Union, Norwegian Bokmål and Ukrainian. The translations are machine-made and no native speaker has read them. Override a phrase in a theme or a language pack.
+The module includes 26 locale dictionaries. English, Ukrainian and German cover the current wording. Other locales fall back to English for phrases missing from the older dictionaries. Have native readers check the translations before distribution. Override a phrase in a theme or a language pack.

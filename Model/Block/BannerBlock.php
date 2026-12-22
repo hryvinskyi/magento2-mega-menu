@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Block;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
+use Hryvinskyi\MegaMenu\Model\Picture\PicturePath;
 use Hryvinskyi\MegaMenu\Model\Picture\PictureWriterInterface;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceResolversInterface;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
@@ -33,9 +35,9 @@ use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 /**
  * A banner: a picture with a kicker, a heading and a call to action, and a link around it
  *
- * Fields: `img` (`file`, a picture below the media folder's `mega_menu/`; `w` and `h`, the size it is shown at, 1
- * to 2000 each), `alt`, `kicker`, `t` and `cta` (texts typed per store view), `link` (a category, a CMS page, an
- * address or none) and `tone` (`dark`, the default, or `light`).
+ * Fields: `img` (`file`, a picture below the media folder, as every picture a part names; `w` and `h`, the size it
+ * is shown at, 1 to 2000 each), `alt`, `kicker`, `t` and `cta` (texts typed per store view), `link` (a category, a
+ * CMS page, an address or none) and `tone` (`dark`, the default, or `light`).
  *
  * Written with the picture at its shown size and at twice that, carrying the alternative text of the store view;
  * the heading is its title, and `kicker`, `cta` and `tone` are its values. A banner whose link leads to something
@@ -62,11 +64,6 @@ class BannerBlock implements BlockKindInterface
     private const PATH_LENGTH = 255;
 
     /**
-     * A file below `mega_menu/` of the media folder, of a kind a banner shows, with no backslash or control character
-     */
-    private const FILE_PATTERN = '~^mega_menu/[^\\\\\x00-\x1f]+\.(jpe?g|png|webp|gif)$~iD';
-
-    /**
      * @param FieldChecker $fields
      * @param ReferenceResolversInterface $links
      * @param LeftOutLinksInterface $config
@@ -78,6 +75,8 @@ class BannerBlock implements BlockKindInterface
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
+     * @param PicturePath $paths
      */
     public function __construct(
         private readonly FieldChecker $fields,
@@ -90,7 +89,9 @@ class BannerBlock implements BlockKindInterface
         private readonly BlockFactoryInterface $written,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design,
+        private readonly PicturePath $paths
     ) {
     }
 
@@ -129,45 +130,24 @@ class BannerBlock implements BlockKindInterface
     public function describe(): ?KindDescriptionInterface
     {
         $banner = (string)__('Banner');
-        $inRecord = '';
 
         return $this->kinds->block(
             self::CODE,
-            (string)__('A banner'),
+            $banner,
             self::ICON,
             [
-                $this->descriptions->record(
+                $this->descriptions->shownPicture(
                     self::PICTURE,
-                    (string)__('Picture'),
+                    (string)__('Picture, from the media gallery'),
                     $banner,
-                    [
-                        $this->descriptions->text(
-                            'file',
-                            (string)__('File below the menu folder of the media folder'),
-                            $inRecord,
-                            self::PATH_LENGTH,
-                            true
-                        ),
-                        $this->descriptions->number(
-                            'w',
-                            (string)__('Width it is shown at'),
-                            $inRecord,
-                            self::MIN_SIDE,
-                            self::MAX_SIDE,
-                            true
-                        ),
-                        $this->descriptions->number(
-                            'h',
-                            (string)__('Height it is shown at'),
-                            $inRecord,
-                            self::MIN_SIDE,
-                            self::MAX_SIDE,
-                            true
-                        ),
-                    ],
                     true
                 ),
-                $this->descriptions->titles('alt', (string)__('What the picture shows'), $banner),
+                $this->descriptions->titles(
+                    'alt',
+                    (string)__('What the picture shows'),
+                    $banner,
+                    help: (string)__('Read by screen readers in place of the picture.')
+                ),
                 $this->descriptions->titles('kicker', (string)__('Kicker'), $banner),
                 $this->descriptions->titles('t', (string)__('Heading'), $banner),
                 $this->descriptions->titles('cta', (string)__('Call to action'), $banner),
@@ -177,7 +157,13 @@ class BannerBlock implements BlockKindInterface
                     self::TONES
                 )),
                 ...$this->common->whenShown(),
-            ]
+            ],
+            null,
+            [
+                't' => ['*' => (string)__('A heading for the picture')],
+                'cta' => ['*' => (string)__('Shop now')],
+            ],
+            $this->design->ofCornersOnly()
         );
     }
 
@@ -234,12 +220,14 @@ class BannerBlock implements BlockKindInterface
                 'cta' => $this->titles->of($values->texts('cta'), $storeCode, ''),
                 'tone' => $values->text('tone', self::DEFAULT_TONE),
             ],
-            $this->screens->hidden($values, 'hide')
+            $this->screens->hidden($values, 'hide'),
+            [],
+            null
         );
     }
 
     /**
-     * Refuse a picture that is not a file of the menu's folder shown at a size from 1 to 2000 on each side
+     * Refuse a picture that is not a picture file below the media folder shown at a size from 1 to 2000 on each side
      *
      * @param ValuesInterface $values
      * @param string $at the place of the picture
@@ -258,13 +246,7 @@ class BannerBlock implements BlockKindInterface
             $this->fields->required($picture, $field, $at);
         }
         $this->fields->text($picture, 'file', self::PATH_LENGTH, $at);
-        $file = $picture->text('file');
-        if (str_contains($file, '..') || !preg_match(self::FILE_PATTERN, $file)) {
-            throw new InvalidTreeException(
-                __('A picture is a .jpg, .jpeg, .png, .webp or .gif file below "mega_menu/" in the media folder.'),
-                $at . '.file'
-            );
-        }
+        $this->paths->check($picture->text('file'), $at . '.file');
         $this->fields->number($picture, 'w', self::MIN_SIDE, self::MAX_SIDE, $at);
         $this->fields->number($picture, 'h', self::MIN_SIDE, self::MAX_SIDE, $at);
     }

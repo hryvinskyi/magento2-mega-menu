@@ -17,12 +17,15 @@ use Hryvinskyi\MegaMenuApi\Api\MenuCacheTagsInterface;
 /**
  * What changed when a menu was written again, and so which cache tags are cleaned
  *
- * A written menu that came out as it was — the same bar, the same submenus, the same display rules — cleans
- * nothing. A change cleans the tag of the part that changed and nothing wider: the bar's tag when the bar changed,
- * the submenus' tag when a submenu changed. A display rule changed on an item of the bar changes what the bar shows
- * and hides the submenu with the item, so it cleans both; one changed inside a submenu cleans the submenus. A menu
- * written for a store view for the first time also cleans every page of that store view: a page may have been
- * cached without the menu while it was missing.
+ * A written menu that came out as it was — the same bar, the same submenus, the same display rules, the same
+ * stylesheet — cleans nothing. A change cleans the tag of the part that changed and nothing wider: the bar's tag
+ * when the bar changed, the submenus' tag when a submenu changed. When what the stylesheet prints changed, its tag is
+ * cleaned with the bar's: the page links the stylesheet beside the bar by an address that names its content, and a
+ * browser keeps the content of an address for good.
+ * A display rule changed on an item of the bar changes what the bar shows and hides the submenu with the item, so
+ * it cleans both; one changed inside a submenu cleans the submenus. A menu written for a store view for the first
+ * time cleans its stylesheet too, and every page of that store view: a page may have been cached without the menu
+ * while it was missing. A removed written menu cleans its stylesheet with its bar and its submenus.
  *
  * Every page of the store view is cleaned as well whenever the menu starts or stops having a rule about the page
  * being viewed, and when its written menu is removed. What a page holds of the menu then changes outside the menu's
@@ -54,17 +57,22 @@ class PurgedTags
             return [
                 $this->tags->ofMenu($menuId),
                 $this->tags->ofSubmenus($menuId),
+                $this->tags->ofStyles($menuId),
                 $this->tags->ofHeader($head->getStoreId()),
             ];
         }
         $changedRules = $this->changedRules($before->getRules(), $head->getRules());
         $barRuleChanged = array_intersect($changedRules, $this->barPartIds($after)) !== [];
         $tags = [];
-        if ($before->getBarHash() !== $head->getBarHash() || $barRuleChanged) {
+        $stylesChanged = $before->getStylesHash() !== $head->getStylesHash();
+        if ($before->getBarHash() !== $head->getBarHash() || $barRuleChanged || $stylesChanged) {
             $tags[] = $this->tags->ofMenu($menuId);
         }
         if ($before->getSubmenusHash() !== $head->getSubmenusHash() || $changedRules !== []) {
             $tags[] = $this->tags->ofSubmenus($menuId);
+        }
+        if ($stylesChanged) {
+            $tags[] = $this->tags->ofStyles($menuId);
         }
         if ($before->hasPageRules() !== $head->hasPageRules()) {
             $tags[] = $this->tags->ofHeader($head->getStoreId());
@@ -83,7 +91,7 @@ class PurgedTags
      */
     public function afterRemoval(int $menuId, ?int $storeId = null): array
     {
-        $tags = [$this->tags->ofMenu($menuId), $this->tags->ofSubmenus($menuId)];
+        $tags = [$this->tags->ofMenu($menuId), $this->tags->ofSubmenus($menuId), $this->tags->ofStyles($menuId)];
         if ($storeId !== null) {
             $tags[] = $this->tags->ofHeader($storeId);
         }

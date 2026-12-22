@@ -23,12 +23,14 @@ interface WriteContextFactoryInterface
      * @param string $storeCode
      * @param int $websiteId
      * @param int|null $tabCategoryId the category of the tab being written; null outside a tab
+     * @param bool $emptyParts whether a column without a block and a block with nothing to show are written too
      * @return WriteContextInterface
      */
     public function context(
         int $storeId,
         string $storeCode,
         int $websiteId,
-        ?int $tabCategoryId
+        ?int $tabCategoryId,
+        bool $emptyParts = false
     ): WriteContextInterface;
 }

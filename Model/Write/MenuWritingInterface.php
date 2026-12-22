@@ -17,7 +17,8 @@ use Magento\Framework\Exception\NoSuchEntityException;
  *
  * Each call writes the live menu of the store views it names, stores what changed, purges once the tags of the
  * parts that changed, and, while the log setting is on, records one line for the menu: its identifier, the store
- * views whose written menu changed, the reason and the tags cleaned.
+ * views whose written menu changed, the reason and the tags cleaned. A publish and a switch are recorded even when
+ * no written menu changed.
  */
 interface MenuWritingInterface
 {
@@ -25,6 +26,11 @@ interface MenuWritingInterface
     public const PLACED = 'placed';
     public const RENAMED = 'renamed';
     public const SWITCHED = 'switched';
+
+    /**
+     * A campaign or a publish set for a later time was saved, changed or taken back: what is live stays the same
+     */
+    public const PLANNED = 'planned';
     public const CATALOGUE = 'catalogue';
     public const AVAILABILITY = 'availability';
     public const SETTINGS = 'settings';
@@ -38,7 +44,8 @@ interface MenuWritingInterface
      * @param int $menuId
      * @param list<int> $storeIds
      * @param string $reason One of this interface's reasons
-     * @param list<string> $purgedAlready Tags whoever announced the change has purged already: not purged again
+     * @param list<string> $purgedAlready Tags whoever announced the change has purged already: not purged again, and
+     *        named in the line of the log
      * @param callable(int,\Throwable):void|null $onFailure Given a store view whose write failed and why; the
      *        other store views are still written. Without it, the first failure is thrown
      * @return list<int> The store views whose written menu changed, in ascending order

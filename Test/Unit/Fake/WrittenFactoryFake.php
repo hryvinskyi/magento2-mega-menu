@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\MegaMenu\Model\Written\WrittenBlock;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenColumn;
+use Hryvinskyi\MegaMenu\Model\Written\WrittenDesign;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenEntry;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenHead;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenLink;
@@ -22,6 +23,7 @@ use Hryvinskyi\MegaMenu\Model\Written\WrittenTab;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
@@ -31,6 +33,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenTabInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\ColumnFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Written\DesignFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\LinkFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\PictureFactoryInterface;
@@ -48,6 +51,7 @@ class WrittenFactoryFake implements
     TabFactoryInterface,
     ColumnFactoryInterface,
     BlockFactoryInterface,
+    DesignFactoryInterface,
     WrittenMenuFactoryInterface
 {
     public function link(string $url, bool $external = false, string $target = ''): WrittenLinkInterface
@@ -76,7 +80,8 @@ class WrittenFactoryFake implements
         ?int $count = null,
         ?WrittenPictureInterface $picture = null,
         string $swatch = '',
-        array $hidden = []
+        array $hidden = [],
+        ?WrittenDesignInterface $design = null
     ): WrittenEntryInterface {
         return (new WrittenEntry())->withData(
             $key,
@@ -89,7 +94,8 @@ class WrittenFactoryFake implements
             $count,
             $picture,
             $swatch,
-            $hidden
+            $hidden,
+            $design
         );
     }
 
@@ -125,9 +131,10 @@ class WrittenFactoryFake implements
         int $width,
         array $widths,
         array $hidden,
-        array $blocks
+        array $blocks,
+        ?WrittenDesignInterface $design = null
     ): WrittenColumnInterface {
-        return (new WrittenColumn())->withData($key, $partId, $width, $widths, $hidden, $blocks);
+        return (new WrittenColumn())->withData($key, $partId, $width, $widths, $hidden, $blocks, $design);
     }
 
     public function block(
@@ -141,7 +148,8 @@ class WrittenFactoryFake implements
         ?WrittenLinkInterface $link = null,
         array $values = [],
         array $hidden = [],
-        array $cacheTags = []
+        array $cacheTags = [],
+        ?WrittenDesignInterface $design = null
     ): WrittenBlockInterface {
         return (new WrittenBlock())->withData(
             $key,
@@ -154,8 +162,19 @@ class WrittenFactoryFake implements
             $link,
             $values,
             $hidden,
-            $cacheTags
+            $cacheTags,
+            $design
         );
+    }
+
+    public function design(
+        array $values,
+        string $icon,
+        ?WrittenPictureInterface $picture,
+        string $iconPlace,
+        string $iconSet = ''
+    ): WrittenDesignInterface {
+        return (new WrittenDesign())->withData($values, $icon, $picture, $iconPlace, $iconSet);
     }
 
     public function submenu(
@@ -181,7 +200,8 @@ class WrittenFactoryFake implements
         array $blockKinds,
         array $cacheTags,
         string $pictureLoading,
-        string $submenuLoading
+        string $submenuLoading,
+        string $stylesHash = ''
     ): WrittenHeadInterface {
         return (new WrittenHead())->withData(
             $menuId,
@@ -196,7 +216,8 @@ class WrittenFactoryFake implements
             $blockKinds,
             $cacheTags,
             $pictureLoading,
-            $submenuLoading
+            $submenuLoading,
+            $stylesHash
         );
     }
 

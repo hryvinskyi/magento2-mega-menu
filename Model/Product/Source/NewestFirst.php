@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Product\Source;
 
 use Hryvinskyi\Clock\Api\StoreClocksInterface;
-use Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\ListedProducts;
+use Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\BranchProducts;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
@@ -39,7 +39,7 @@ class NewestFirst implements ProductSourceInterface
     /**
      * @param ResourceConnection $resource
      * @param RowValues $rows
-     * @param ListedProducts $listed
+     * @param BranchProducts $products
      * @param StockDisplayInterface $stock
      * @param StoreClocksInterface $clocks
      * @param EavConfig $eavConfig
@@ -48,7 +48,7 @@ class NewestFirst implements ProductSourceInterface
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly RowValues $rows,
-        private readonly ListedProducts $listed,
+        private readonly BranchProducts $products,
         private readonly StockDisplayInterface $stock,
         private readonly StoreClocksInterface $clocks,
         private readonly EavConfig $eavConfig,
@@ -81,7 +81,7 @@ class NewestFirst implements ProductSourceInterface
         $today = $this->clocks->forStore($storeId)->now()->format('Y-m-d');
         $select = $this->resource->getConnection()->select()
             ->from(
-                ['listed' => $this->listed->select($storeId, $categoryId, $this->stock->hidesOutOfStock())],
+                ['listed' => $this->products->select($storeId, $categoryId, $this->stock->hidesOutOfStock())],
                 [
                     'product_id' => 'listed.product_id',
                     'is_new' => '(CASE WHEN (COALESCE(from_view.value, from_all.value) IS NOT NULL'

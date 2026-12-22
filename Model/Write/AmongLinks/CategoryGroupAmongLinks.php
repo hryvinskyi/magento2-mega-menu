@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Write\AmongLinks;
 
 use Hryvinskyi\MegaMenu\Model\Write\CategoryGroupEntries;
+use Hryvinskyi\MegaMenu\Model\Write\OwnDesignWriter;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
 
@@ -17,6 +18,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
  * A category group standing among links: replaced by one entry for each category it holds
  *
  * Its heading, its "view all" link and its way of showing apply to the block form only; here they change nothing.
+ * Its own design is carried by each entry it is replaced by.
  */
 class CategoryGroupAmongLinks implements AmongLinksInterface
 {
@@ -24,9 +26,12 @@ class CategoryGroupAmongLinks implements AmongLinksInterface
 
     /**
      * @param CategoryGroupEntries $groups
+     * @param OwnDesignWriter $designs
      */
-    public function __construct(private readonly CategoryGroupEntries $groups)
-    {
+    public function __construct(
+        private readonly CategoryGroupEntries $groups,
+        private readonly OwnDesignWriter $designs
+    ) {
     }
 
     /**
@@ -42,6 +47,11 @@ class CategoryGroupAmongLinks implements AmongLinksInterface
      */
     public function entries(PartInterface $part, WriteContextInterface $context, LinksWriterInterface $links): array
     {
-        return $this->groups->entries($part->getValues(), $part->getId(), $context);
+        return $this->groups->entries(
+            $part->getValues(),
+            $part->getId(),
+            $context,
+            $this->designs->of($part, $context)
+        );
     }
 }

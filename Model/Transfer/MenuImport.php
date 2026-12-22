@@ -26,7 +26,7 @@ use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
  * Previews an export file and creates its menus in this shop
  *
  * Each menu arrives as "‹name› (imported)" under the first identifier free from the one worked out of the file's,
- * placed as the file places it with the file's Design, in no store view, with its draft and its campaigns, all in
+ * placed as the file places it, in no store view, with its draft holding the file's Design and its campaigns, all in
  * one transaction. Two menus of one file that name the same identifier therefore take two: the search for a free
  * one runs on the connection of the transaction, which already holds the menus created a moment before.
  * Nothing an import creates is live: no header changes, no event is fired, no page is purged.
@@ -72,11 +72,11 @@ class MenuImport implements MenuImportInterface
     /**
      * @inheritDoc
      */
-    public function import(string $json, array $choices, string $actor): array
+    public function import(string $json, array $choices, string $actor, bool $withDates = true): array
     {
         $read = $this->reading->read($json, $choices)['menus'];
         $now = $this->clock->now()->format(ExportFormat::INSTANT);
-        $menuIds = $this->transaction->run(function () use ($read, $actor, $now): array {
+        $menuIds = $this->transaction->run(function () use ($read, $actor, $now, $withDates): array {
             $menuIds = [];
             foreach ($read as $menu) {
                 $menuId = $this->menus->insert(
@@ -93,8 +93,8 @@ class MenuImport implements MenuImportInterface
                         $menuId,
                         $campaign['name'],
                         $this->parser->printChanges($campaign['changes']),
-                        $campaign['startsAt'],
-                        $campaign['endsAt'],
+                        $withDates ? $campaign['startsAt'] : null,
+                        $withDates ? $campaign['endsAt'] : null,
                         $now,
                         $actor
                     );

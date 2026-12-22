@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
@@ -84,6 +85,7 @@ class WrittenDump
             $head->getCacheTags(),
             $head->getPictures(),
             $head->getSubmenus(),
+            $head->getStylesHash(),
         ];
     }
 
@@ -104,6 +106,7 @@ class WrittenDump
             'swatch' => $entry->getSwatch(),
             'hidden' => $entry->getHidden(),
             'submenu' => self::submenu($entry->getSubmenu()),
+            'design' => self::design($entry->getDesign()),
         ];
     }
 
@@ -148,6 +151,7 @@ class WrittenDump
             'widths' => $column->getWidths(),
             'hidden' => $column->getHidden(),
             'blocks' => array_map(self::block(...), $column->getBlocks()),
+            'design' => self::design($column->getDesign()),
         ];
     }
 
@@ -170,6 +174,21 @@ class WrittenDump
             'values' => $block->getValues(),
             'hidden' => $block->getHidden(),
             'tags' => $block->getCacheTags(),
+            'design' => self::design($block->getDesign()),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function design(?WrittenDesignInterface $design): ?array
+    {
+        return $design === null ? null : [
+            'values' => $design->getValues(),
+            'icon' => $design->getIcon(),
+            'icon set' => $design->getIconSet(),
+            'picture' => self::picture($design->getPicture()),
+            'place' => $design->getIconPlace(),
         ];
     }
 

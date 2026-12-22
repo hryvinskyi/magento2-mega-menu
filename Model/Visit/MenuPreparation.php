@@ -109,7 +109,8 @@ class MenuPreparation
             $entry->getCount(),
             $entry->getPicture(),
             $entry->getSwatch(),
-            $entry->getHidden()
+            $entry->getHidden(),
+            $entry->getDesign()
         );
     }
 
@@ -190,7 +191,8 @@ class MenuPreparation
                     $column->getWidth(),
                     $column->getWidths(),
                     $column->getHidden(),
-                    $kept
+                    $kept,
+                    $column->getDesign()
                 );
             }
         }

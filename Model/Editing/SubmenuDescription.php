@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Editing;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\StartingPartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
 
@@ -28,9 +29,9 @@ class SubmenuDescription implements SubmenuDescriptionInterface
     private readonly array $requiredFields;
 
     /**
-     * @var list<string>
+     * @var list<StartingPartInterface>
      */
-    private readonly array $startingChildren;
+    private readonly array $startingParts;
 
     /**
      * @param string $code
@@ -39,7 +40,7 @@ class SubmenuDescription implements SubmenuDescriptionInterface
      * @param int|null $maxDepth
      * @param array<array-key,string> $requiredFields
      * @param Place|null $placeOfChildren
-     * @param array<array-key,string> $startingChildren
+     * @param array<array-key,StartingPartInterface> $startingParts
      */
     public function __construct(
         private readonly string $code,
@@ -48,11 +49,11 @@ class SubmenuDescription implements SubmenuDescriptionInterface
         private readonly ?int $maxDepth = null,
         array $requiredFields = [],
         private readonly ?Place $placeOfChildren = null,
-        array $startingChildren = []
+        array $startingParts = []
     ) {
         $this->places = array_values($places);
         $this->requiredFields = array_values($requiredFields);
-        $this->startingChildren = array_values($startingChildren);
+        $this->startingParts = array_values($startingParts);
     }
 
     /**
@@ -106,8 +107,8 @@ class SubmenuDescription implements SubmenuDescriptionInterface
     /**
      * @inheritDoc
      */
-    public function getStartingChildren(): array
+    public function getStartingParts(): array
     {
-        return $this->startingChildren;
+        return $this->startingParts;
     }
 }

@@ -40,21 +40,33 @@ class WriteContext implements WriteContextInterface
     private ?int $tabCategoryId = null;
 
     /**
+     * @var bool
+     */
+    private bool $emptyParts = false;
+
+    /**
      * A copy holding these facts
      *
      * @param int $storeId
      * @param string $storeCode
      * @param int $websiteId
      * @param int|null $tabCategoryId the category of the tab being written; null outside a tab
+     * @param bool $emptyParts whether a column without a block and a block with nothing to show are written too
      * @return self
      */
-    public function withData(int $storeId, string $storeCode, int $websiteId, ?int $tabCategoryId): self
-    {
+    public function withData(
+        int $storeId,
+        string $storeCode,
+        int $websiteId,
+        ?int $tabCategoryId,
+        bool $emptyParts = false
+    ): self {
         $copy = clone $this;
         $copy->storeId = $storeId;
         $copy->storeCode = $storeCode;
         $copy->websiteId = $websiteId;
         $copy->tabCategoryId = $tabCategoryId;
+        $copy->emptyParts = $emptyParts;
 
         return $copy;
     }
@@ -89,5 +101,13 @@ class WriteContext implements WriteContextInterface
     public function getTabCategoryId(): ?int
     {
         return $this->tabCategoryId;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function keepsEmptyParts(): bool
+    {
+        return $this->emptyParts;
     }
 }

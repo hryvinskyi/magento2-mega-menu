@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
 
+use Hryvinskyi\MegaMenu\Model\Catalogue\DefaultStoreViewInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\ShopStoreViewsInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewLocaleInterface;
+use Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewNameInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewPresenceInterface;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StoreViewScopeInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
@@ -22,14 +24,16 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 
 /**
- * Reads a store view's code and website from the store manager, and its locale from the setting the platform's
- * locale resolver names, at the store view's scope
+ * Reads a store view's code, name and website, and the shop's default store view, from the store manager, and a store
+ * view's locale from the setting the platform's locale resolver names, at the store view's scope
  */
 class StoreViews implements
     ShopStoreViewsInterface,
     StoreViewPresenceInterface,
     StoreViewScopeInterface,
-    StoreViewLocaleInterface
+    StoreViewLocaleInterface,
+    StoreViewNameInterface,
+    DefaultStoreViewInterface
 {
     /**
      * @param StoreManagerInterface $storeManager
@@ -104,6 +108,22 @@ class StoreViews implements
         );
 
         return is_string($locale) ? $locale : '';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function nameOf(int $storeId): string
+    {
+        return (string)$this->storeManager->getStore($storeId)->getName();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function defaultStoreId(): int
+    {
+        return (int)$this->storeManager->getDefaultStoreView()?->getId();
     }
 
     /**

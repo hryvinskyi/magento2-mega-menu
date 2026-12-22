@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Test\Integration\Model\Transfer;
 
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Menus;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Objects;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\ImportedMenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Transfer\MissingLinkInterface;
@@ -19,6 +20,9 @@ use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuExportInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuImportInterface;
 use Hryvinskyi\MegaMenuApi\Api\MissingLinkChoice;
+use Hryvinskyi\MegaMenuApi\Api\TreeChangesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\CampaignChangesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\VersionLifecycleInterface;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Cms\Test\Fixture\Page as PageFixture;
@@ -50,12 +54,19 @@ class MenuTransferTest extends TestCase
     public function testAnExportWritesCategoriesByTheirPathAndPagesByTheirIdentifierAndLeavesTheDraftBehind(): void
     {
         $women = $this->id('women');
-        $menu = Menus::stored('mm-tr-menu', 'Main menu', [], Menus::tree(['i_draft_only']));
+        $live = Menus::design(['align' => 'left', 'hl' => '#2f5d50']);
+        $menu = Menus::stored(
+            'mm-tr-menu',
+            'Main menu',
+            [],
+            Menus::tree(['i_draft_only']),
+            Menus::design(['hl' => '#7a4b1f'])
+        );
         $this->publish($menu->getId(), [
             ['id' => 'i_coats', 'k' => 'item', 'link' => ['k' => 'cat', 'id' => $this->id('coats')]],
             ['id' => 'i_care', 'k' => 'item', 'link' => ['k' => 'cms', 'id' => 'mm-tr-care']],
             ['id' => 'g_women', 'k' => 'cats', 'root' => ['k' => 'cat', 'id' => $women]],
-        ]);
+        ], $live);
         Menus::versionStore()->insertCampaign(
             $menu->getId(),
             'Black Friday',
@@ -74,7 +85,7 @@ class MenuTransferTest extends TestCase
             [
                 'mega_menu_export',
                 1,
-                ['mm-tr-menu', 'Main menu', 'header', $menu->getDesign()->toArray()],
+                ['mm-tr-menu', 'Main menu', 'header', $live->toArray()],
                 [
                     ['id' => 'i_coats', 'k' => 'item', 'link' => [
                         'k' => 'cat',
@@ -142,7 +153,7 @@ class MenuTransferTest extends TestCase
                 [['Main menu', 'mm-tr-menu', ['Regular menu', 'Black Friday'], 3, 1, 4, 2]],
                 [[
                     'cat:mm-tr-outlet',
-                    ['Main menu › Women › Looking after it › Outlet', 'Main menu › Outlet'],
+                    ['Women › Looking after it › “Outlet”', 'Outlet'],
                     '/mm-tr-outlet.html',
                 ]],
                 $before,
@@ -212,7 +223,7 @@ class MenuTransferTest extends TestCase
                     $imported->getCode(),
                     $imported->getPlace(),
                     $imported->getStoreIds(),
-                    $imported->getDesign()->getAlign(),
+                    Menus::versions()->draftOf($imported->getId())->getDesign()?->getAlign(),
                 ],
                 $this->draftKids($imported),
                 array_map(
@@ -254,6 +265,68 @@ class MenuTransferTest extends TestCase
             [['id' => 'i_coats', 'k' => 'item', 'link' => ['k' => 'cat', 'id' => $newCoats]]],
             $this->draftKids($menus[0]->getMenu())
         );
+    }
+
+    #[DataFixture(PageFixture::class, ['identifier' => 'mm-tr-care', 'title' => 'Care'])]
+    public function testAnImportedCampaignRunsAgainWithItsCmsBlockAndOnlyTheLinksStillAvailable(): void
+    {
+        $category = $this->newCategory(['name' => 'Outlet', 'url_key' => 'mm-tr-outlet']);
+        $clearance = $this->newCategory(['name' => 'Clearance', 'url_key' => 'mm-tr-clearance']);
+        $parser = Menus::parser();
+        $document = ['v' => 1, 'kids' => [[
+            'id' => 'shop', 'k' => 'item', 'link' => ['k' => 'none'], 'sub' => 'mega',
+            'kids' => [['id' => 'column', 'k' => 'col', 'w' => 12, 'kids' => []]],
+        ]]];
+        $regular = $parser->parse((string)json_encode($document));
+        $menu = Menus::stored('mm-tr-offers', 'Offers', [], $regular);
+        $document['kids'][0]['kids'][0]['kids'] = [
+            ['id' => 'promo', 'k' => 'cms', 'ident' => 'mm-tr-promo'],
+            ['id' => 'links', 'k' => 'links', 'kids' => [
+                ['id' => 'care', 'k' => 'link', 'link' => ['k' => 'cms', 'id' => 'mm-tr-care']],
+                ['id' => 'outlet', 'k' => 'link', 'link' => ['k' => 'cat', 'id' => $category]],
+            ]],
+        ];
+        $document['kids'][0]['kids'][] = ['id' => 'offers', 'k' => 'col', 'w' => 6, 'kids' => [
+            ['id' => 'specials', 'k' => 'cms', 'ident' => 'mm-tr-specials'],
+            ['id' => 'colours', 'k' => 'filter', 'attr' => 'color', 'cat' => ['k' => 'cat', 'id' => $clearance]],
+        ]];
+        array_unshift(
+            $document['kids'],
+            ['id' => 'sale', 'k' => 'item', 'link' => ['k' => 'cat', 'id' => $category]],
+            ['id' => 'last', 'k' => 'item', 'link' => ['k' => 'cat', 'id' => $clearance]]
+        );
+        $edited = $parser->parse((string)json_encode($document));
+        Menus::versions()->saveCampaign(
+            $menu->getId(),
+            'Sale',
+            Objects::get(CampaignChangesInterface::class)->between($regular, $edited),
+            '2026-11-27 00:00:00',
+            '2026-11-30 23:59:59',
+            'admin'
+        );
+        $file = Objects::get(MenuExportInterface::class)->export([$menu->getId()]);
+        $this->deleteCategories([$category, $clearance]);
+
+        $arrived = Objects::get(MenuImportInterface::class)->import(
+            $file,
+            ['cat:mm-tr-clearance' => MissingLinkChoice::KeepAddress],
+            'admin'
+        )[0];
+        $id = $arrived->getMenu()->getId();
+        $campaigns = array_values(array_filter(
+            Menus::versions()->listOf($id),
+            static fn (VersionInterface $version): bool => $version->getKind() === VersionInterface::KIND_CAMPAIGN
+        ));
+        self::assertCount(1, $campaigns);
+        $copy = Objects::get(VersionLifecycleInterface::class)->copyUndated($campaigns[0]->getId(), 'admin');
+        $draft = Menus::versions()->draftOf($id)->getTree();
+        self::assertNotNull($draft);
+        $tree = Objects::get(TreeChangesInterface::class)->apply($draft, $copy->getChanges());
+
+        array_shift($document['kids']);
+        $document['kids'][0]['link'] = ['k' => 'url', 'u' => '/mm-tr-clearance' . $this->suffix()];
+        unset($document['kids'][1]['kids'][0]['kids'][1]['kids'][1], $document['kids'][1]['kids'][1]['kids'][1]);
+        self::assertSame($parser->print($parser->parse((string)json_encode($document))), $parser->print($tree));
     }
 
     /**
@@ -301,16 +374,17 @@ class MenuTransferTest extends TestCase
     }
 
     /**
-     * Make a tree the regular version of a menu, in effect since long ago
+     * Make a tree the regular version of a menu, in effect since long ago, with the Design given or the defaults
      *
      * @param list<array<string,mixed>> $kids
      */
-    private function publish(int $menuId, array $kids): void
+    private function publish(int $menuId, array $kids, ?MenuDesignInterface $design = null): void
     {
         Menus::versionStore()->insertRegular(
             $menuId,
             1,
             Menus::parser()->print(Menus::parser()->parse((string)json_encode(['v' => 1, 'kids' => $kids]))),
+            $design ?? Menus::design(),
             '2000-01-01 00:00:00',
             '2000-01-01 00:00:00',
             'admin',

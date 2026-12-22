@@ -18,7 +18,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Writes a menu that was published, placed or renamed for every store view it serves and every store view it has a
- * written menu for, the change's reason naming the write
+ * written menu for, the change's reason naming the write unless the wiring names the write itself
  *
  * The pages of the store views whose header changed hands were purged when the change was announced; the write
  * leaves their tag out rather than purging it twice. This runs after the change has committed, so nothing is thrown
@@ -37,6 +37,7 @@ class WriteServedStoreViews implements LiveChangeReactionInterface
      * @param MenuWritingInterface $writing
      * @param LoggerInterface $logger
      * @param StaleMarksInterface $marks
+     * @param string $writtenFor The reason the write is given; empty for the reason of the change
      */
     public function __construct(
         private readonly MenuRepositoryInterface $menus,
@@ -44,7 +45,8 @@ class WriteServedStoreViews implements LiveChangeReactionInterface
         private readonly MenuCacheTagsInterface $tags,
         private readonly MenuWritingInterface $writing,
         private readonly LoggerInterface $logger,
-        private readonly StaleMarksInterface $marks
+        private readonly StaleMarksInterface $marks,
+        private readonly string $writtenFor = ''
     ) {
     }
 
@@ -60,7 +62,7 @@ class WriteServedStoreViews implements LiveChangeReactionInterface
             $this->writing->writeFor(
                 $menuId,
                 $served,
-                $reason,
+                $this->writtenFor === '' ? $reason : $this->writtenFor,
                 array_map(fn (int $storeId): string => $this->tags->ofHeader($storeId), $storeIds),
                 function (int $storeId, \Throwable $failure) use ($menuId): void {
                     $this->failed(['menu_id' => $menuId, 'store_id' => $storeId, 'exception' => $failure]);

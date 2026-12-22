@@ -61,6 +61,7 @@ interface WrittenMenuFactoryInterface
      * @param list<string> $cacheTags
      * @param string $pictureLoading the menu's own choice of when pictures load; '' as the settings say
      * @param string $submenuLoading the menu's own choice of when submenus load; '' as the settings say
+     * @param string $stylesHash a hash of the menu's own stylesheet; '' when it has nothing of its own to style
      * @return WrittenHeadInterface
      */
     public function head(
@@ -76,7 +77,8 @@ interface WrittenMenuFactoryInterface
         array $blockKinds,
         array $cacheTags,
         string $pictureLoading,
-        string $submenuLoading
+        string $submenuLoading,
+        string $stylesHash
     ): WrittenHeadInterface;
 
     /**

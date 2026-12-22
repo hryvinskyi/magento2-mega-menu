@@ -21,6 +21,7 @@ class WrittenTable
     public const REVISION = 'revision';
     public const BAR_HASH = 'bar_hash';
     public const SUBMENUS_HASH = 'submenus_hash';
+    public const STYLES_HASH = 'styles_hash';
     public const RULES = 'rules';
     public const FLAGS = 'flags';
     public const DOCUMENT = 'document';

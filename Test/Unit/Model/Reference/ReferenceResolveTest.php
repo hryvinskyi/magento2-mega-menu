@@ -53,7 +53,13 @@ class ReferenceResolveTest extends TestCase
                 ['available' => true, 'url' => K::BASE . 'contact', 'external' => false, 'target' => 'pcontact',
                     'name' => 'Contact us', 'category' => null],
             ],
-            'a page the store view does not show is not available and leads nowhere' => [
+            'a page that is switched off is not available and keeps the address it would have' => [
+                ['k' => 'cms', 'id' => 'fair'],
+                $outsideTab,
+                ['available' => false, 'url' => K::BASE . 'fair', 'external' => false, 'target' => 'pfair',
+                    'name' => 'Summer fair', 'category' => null],
+            ],
+            'a page the store view does not have is not available and leads nowhere' => [
                 ['k' => 'cms', 'id' => 'imprint'],
                 $outsideTab,
                 ['available' => false] + self::NOWHERE + ['name' => '', 'category' => null],
@@ -81,6 +87,11 @@ class ReferenceResolveTest extends TestCase
                 $outsideTab,
                 ['available' => true, 'url' => 'mailto:help@shop.test', 'external' => false, 'target' => '',
                     'name' => '', 'category' => null],
+            ],
+            'an address typed no further than its scheme is a title without a link' => [
+                ['k' => 'url', 'u' => 'https://'],
+                $outsideTab,
+                ['available' => true] + self::NOWHERE + ['name' => '', 'category' => null],
             ],
             'no link is available and leads nowhere' => [
                 ['k' => 'none'],

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Tree\Structure;
 
 use Hryvinskyi\MegaMenu\Model\Editing\CommonFields;
+use Hryvinskyi\MegaMenu\Model\Editing\DesignFields;
 use Hryvinskyi\MegaMenu\Model\Tree\Check\FieldChecker;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
@@ -37,21 +38,27 @@ class ColumnPart implements StructuralKindInterface
      */
     private const ICON = 'view_column';
 
+    /**
+     * The width of a whole panel, which a column cannot exceed
+     */
+    public const MAX_WIDTH = 12;
+
     private const FIELDS = ['w', 'bw', 'hide'];
     private const MIN_WIDTH = 1;
-    private const MAX_WIDTH = 12;
 
     /**
      * @param FieldChecker $fields
      * @param FieldDescriptionFactoryInterface $descriptions
      * @param KindDescriptionFactoryInterface $kinds
      * @param CommonFields $common
+     * @param DesignFields $design
      */
     public function __construct(
         private readonly FieldChecker $fields,
         private readonly FieldDescriptionFactoryInterface $descriptions,
         private readonly KindDescriptionFactoryInterface $kinds,
-        private readonly CommonFields $common
+        private readonly CommonFields $common,
+        private readonly DesignFields $design
     ) {
     }
 
@@ -135,7 +142,10 @@ class ColumnPart implements StructuralKindInterface
             ],
             [Place::Panel],
             Place::Column,
-            ['w' => self::MAX_WIDTH]
+            ['w' => self::MAX_WIDTH],
+            [],
+            null,
+            $this->design->ofColumn()
         );
     }
 }

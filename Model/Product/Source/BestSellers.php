@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Product\Source;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
-use Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\ListedProducts;
+use Hryvinskyi\MegaMenu\Model\Catalogue\Adapter\BranchProducts;
 use Hryvinskyi\MegaMenu\Model\Catalogue\StockDisplayInterface;
 use Hryvinskyi\MegaMenu\Model\Storage\RowValues;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WriteContextInterface;
@@ -34,14 +34,14 @@ class BestSellers implements ProductSourceInterface
     /**
      * @param ResourceConnection $resource
      * @param RowValues $rows
-     * @param ListedProducts $listed
+     * @param BranchProducts $products
      * @param StockDisplayInterface $stock
      * @param UtcClockInterface $clock
      */
     public function __construct(
         private readonly ResourceConnection $resource,
         private readonly RowValues $rows,
-        private readonly ListedProducts $listed,
+        private readonly BranchProducts $products,
         private readonly StockDisplayInterface $stock,
         private readonly UtcClockInterface $clock
     ) {
@@ -82,7 +82,7 @@ class BestSellers implements ProductSourceInterface
                 []
             )
             ->join(
-                ['listed' => $this->listed->select($storeId, $categoryId, $this->stock->hidesOutOfStock())],
+                ['listed' => $this->products->select($storeId, $categoryId, $this->stock->hidesOutOfStock())],
                 'listed.product_id = item.product_id',
                 ['product_id' => 'listed.product_id']
             )

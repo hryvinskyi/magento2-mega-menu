@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenu\Model\Written\Factory;
 
 use Hryvinskyi\MegaMenu\Model\Written\WrittenBlockFactory;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenColumnFactory;
+use Hryvinskyi\MegaMenu\Model\Written\WrittenDesignFactory;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenEntryFactory;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenHeadFactory;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenLinkFactory;
@@ -22,6 +23,7 @@ use Hryvinskyi\MegaMenu\Model\Written\WrittenTabFactory;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
@@ -31,6 +33,7 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenTabInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\BlockFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\ColumnFactoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Written\DesignFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\EntryFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\LinkFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Written\PictureFactoryInterface;
@@ -41,9 +44,9 @@ use Hryvinskyi\MegaMenuApi\Api\Written\TabFactoryInterface;
  * Delegates to the generated factories of the written values
  *
  * Every value but the link is created empty and then filled: the screens an entry, a column or a block is hidden on,
- * a column's widths, a block's own values and a menu's display rules carry names a person typed, and a generated
- * factory reads a nested `instance` or `argument` key of an array argument as wiring. A value created empty also
- * never hands a generated factory a null, which compiled wiring would take as "not given".
+ * a column's widths, a block's own values, a part's own design and a menu's display rules carry names a person
+ * typed, and a generated factory reads a nested `instance` or `argument` key of an array argument as wiring. A value
+ * created empty also never hands a generated factory a null, which compiled wiring would take as "not given".
  */
 class WrittenFactoryAdapter implements
     LinkFactoryInterface,
@@ -53,6 +56,7 @@ class WrittenFactoryAdapter implements
     TabFactoryInterface,
     ColumnFactoryInterface,
     BlockFactoryInterface,
+    DesignFactoryInterface,
     WrittenMenuFactoryInterface
 {
     /**
@@ -65,6 +69,7 @@ class WrittenFactoryAdapter implements
      * @param WrittenBlockFactory $blocks
      * @param WrittenHeadFactory $heads
      * @param WrittenMenuFactory $menus
+     * @param WrittenDesignFactory $designs
      */
     public function __construct(
         private readonly WrittenLinkFactory $links,
@@ -75,7 +80,8 @@ class WrittenFactoryAdapter implements
         private readonly WrittenColumnFactory $columns,
         private readonly WrittenBlockFactory $blocks,
         private readonly WrittenHeadFactory $heads,
-        private readonly WrittenMenuFactory $menus
+        private readonly WrittenMenuFactory $menus,
+        private readonly WrittenDesignFactory $designs
     ) {
     }
 
@@ -107,14 +113,15 @@ class WrittenFactoryAdapter implements
         string $key,
         string $partId,
         string $title,
-        ?WrittenLinkInterface $link = null,
-        ?WrittenSubmenuInterface $submenu = null,
-        string $badge = '',
-        bool $highlighted = false,
-        ?int $count = null,
-        ?WrittenPictureInterface $picture = null,
-        string $swatch = '',
-        array $hidden = []
+        ?WrittenLinkInterface $link,
+        ?WrittenSubmenuInterface $submenu,
+        string $badge,
+        bool $highlighted,
+        ?int $count,
+        ?WrittenPictureInterface $picture,
+        string $swatch,
+        array $hidden,
+        ?WrittenDesignInterface $design
     ): WrittenEntryInterface {
         return $this->entries->create()->withData(
             $key,
@@ -127,7 +134,8 @@ class WrittenFactoryAdapter implements
             $count,
             $picture,
             $swatch,
-            $hidden
+            $hidden,
+            $design
         );
     }
 
@@ -178,9 +186,10 @@ class WrittenFactoryAdapter implements
         int $width,
         array $widths,
         array $hidden,
-        array $blocks
+        array $blocks,
+        ?WrittenDesignInterface $design
     ): WrittenColumnInterface {
-        return $this->columns->create()->withData($key, $partId, $width, $widths, $hidden, $blocks);
+        return $this->columns->create()->withData($key, $partId, $width, $widths, $hidden, $blocks, $design);
     }
 
     /**
@@ -190,14 +199,15 @@ class WrittenFactoryAdapter implements
         string $key,
         string $partId,
         string $kind,
-        string $title = '',
-        array $entries = [],
-        ?WrittenEntryInterface $all = null,
-        ?WrittenPictureInterface $picture = null,
-        ?WrittenLinkInterface $link = null,
-        array $values = [],
-        array $hidden = [],
-        array $cacheTags = []
+        string $title,
+        array $entries,
+        ?WrittenEntryInterface $all,
+        ?WrittenPictureInterface $picture,
+        ?WrittenLinkInterface $link,
+        array $values,
+        array $hidden,
+        array $cacheTags,
+        ?WrittenDesignInterface $design
     ): WrittenBlockInterface {
         return $this->blocks->create()->withData(
             $key,
@@ -210,8 +220,22 @@ class WrittenFactoryAdapter implements
             $link,
             $values,
             $hidden,
-            $cacheTags
+            $cacheTags,
+            $design
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function design(
+        array $values,
+        string $icon,
+        ?WrittenPictureInterface $picture,
+        string $iconPlace,
+        string $iconSet = ''
+    ): WrittenDesignInterface {
+        return $this->designs->create()->withData($values, $icon, $picture, $iconPlace, $iconSet);
     }
 
     /**
@@ -243,7 +267,8 @@ class WrittenFactoryAdapter implements
         array $blockKinds,
         array $cacheTags,
         string $pictureLoading,
-        string $submenuLoading
+        string $submenuLoading,
+        string $stylesHash
     ): WrittenHeadInterface {
         return $this->heads->create()->withData(
             $menuId,
@@ -258,7 +283,8 @@ class WrittenFactoryAdapter implements
             $blockKinds,
             $cacheTags,
             $pictureLoading,
-            $submenuLoading
+            $submenuLoading,
+            $stylesHash
         );
     }
 

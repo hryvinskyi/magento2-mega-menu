@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Menu;
 
-use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 
 /**
@@ -46,11 +45,6 @@ class Menu implements MenuInterface
     private array $storeIds = [];
 
     /**
-     * @var MenuDesignInterface|null
-     */
-    private ?MenuDesignInterface $design = null;
-
-    /**
      * @var string
      */
     private string $updatedAt = '';
@@ -68,7 +62,6 @@ class Menu implements MenuInterface
      * @param string $name
      * @param string $place
      * @param list<int> $storeIds
-     * @param MenuDesignInterface $design
      * @param string $updatedAt
      * @param string $updatedBy
      * @return self
@@ -79,7 +72,6 @@ class Menu implements MenuInterface
         string $name,
         string $place,
         array $storeIds,
-        MenuDesignInterface $design,
         string $updatedAt,
         string $updatedBy
     ): self {
@@ -89,7 +81,6 @@ class Menu implements MenuInterface
         $copy->name = $name;
         $copy->place = $place;
         $copy->storeIds = $storeIds;
-        $copy->design = $design;
         $copy->updatedAt = $updatedAt;
         $copy->updatedBy = $updatedBy;
 
@@ -134,16 +125,6 @@ class Menu implements MenuInterface
     public function getStoreIds(): array
     {
         return $this->storeIds;
-    }
-
-    /**
-     * @inheritDoc
-     *
-     * @throws \LogicException When the menu was never filled, which no store hands out
-     */
-    public function getDesign(): MenuDesignInterface
-    {
-        return $this->design ?? throw new \LogicException('The menu holds no Design: it was never filled.');
     }
 
     /**

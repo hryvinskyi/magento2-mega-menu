@@ -46,7 +46,7 @@ class ImportBoundsTest extends TestCase
         self::assertSame(
             [
                 [[4, 2]],
-                [['Main menu › B', 'Main menu › D']],
+                [['B', 'D']],
                 ['women/bags', 'women/outlet'],
             ],
             [

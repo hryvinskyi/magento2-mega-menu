@@ -10,8 +10,11 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\ExpressionTree\Model\ExpressionEvaluator;
+use Hryvinskyi\MegaMenu\Model\Rule\RuleChangeDays;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleDates;
+use Hryvinskyi\MegaMenu\Model\Rule\RuleTrying;
 use Hryvinskyi\MegaMenu\Model\Rule\RuleVocabulary;
+use Hryvinskyi\MegaMenu\Model\Rule\VisitRules;
 use Hryvinskyi\MegaMenu\Model\Visit\Factory\VisitFactoryAdapter;
 use Hryvinskyi\MegaMenu\Model\Visit\FailingRules;
 use Hryvinskyi\MegaMenu\Model\Visit\MenuForVisit;
@@ -38,26 +41,43 @@ class VisitFixture
 
     public static function menuForVisit(?LoggerFake $log = null): MenuForVisit
     {
-        $facts = TreeFixture::visitFacts();
-        $values = new VisitValuesFake($facts);
         $written = new WrittenFactoryFake();
 
         return new MenuForVisit(
-            new FailingRules(
-                TreeFixture::expressions(),
-                new ExpressionEvaluator(TreeFixture::operators()),
-                new RuleVocabulary($facts),
-                $values,
-                $log ?? new LoggerFake()
-            ),
+            self::failingRules($log),
             new MenuPreparation($written, $written, $written, $written),
-            $values
+            new VisitValuesFake(TreeFixture::visitFacts())
+        );
+    }
+
+    public static function failingRules(?LoggerFake $log = null): FailingRules
+    {
+        return new FailingRules(self::visitRules(), $log ?? new LoggerFake());
+    }
+
+    /**
+     * The engine's answer to "does this rule hold for this visit", as the editor asks it
+     */
+    public static function ruleTrying(): RuleTrying
+    {
+        return new RuleTrying(self::visitRules(), new RuleChangeDays());
+    }
+
+    private static function visitRules(): VisitRules
+    {
+        $facts = TreeFixture::visitFacts();
+
+        return new VisitRules(
+            TreeFixture::expressions(),
+            new RuleVocabulary($facts),
+            new ExpressionEvaluator(TreeFixture::operators()),
+            new VisitValuesFake($facts)
         );
     }
 
     public static function ruleDates(): RuleDates
     {
-        return new RuleDates(TreeFixture::expressions(), new RuleVocabulary(TreeFixture::visitFacts()));
+        return new RuleDates(self::visitRules(), new RuleChangeDays());
     }
 
     /**
@@ -73,9 +93,9 @@ class VisitFixture
     }
 
     /**
-     * A display rule that holds when every condition does
+     * A display rule that holds when every condition does; a condition may be a rule of its own
      *
-     * @param array<string, string|null> ...$conditions
+     * @param array<string, mixed> ...$conditions
      * @return array<string, mixed>
      */
     public static function rule(array ...$conditions): array

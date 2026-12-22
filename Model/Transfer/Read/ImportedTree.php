@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenu\Model\Transfer\Read;
 
-use Hryvinskyi\MegaMenu\Model\Block\BlockKinds;
 use Hryvinskyi\MegaMenu\Model\Reference\Kind\NoLinkKind;
 use Hryvinskyi\MegaMenu\Model\Reference\ReferenceFields;
 use Hryvinskyi\MegaMenu\Model\Transfer\ExportFormat as F;
@@ -25,33 +24,36 @@ use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
  *
  * Where nothing stands in place of a reference, the reference is left out: a block keeps itself, the reference
  * becoming "no link", when its kind lists the field among the references it works without; any other part that
- * holds the reference goes with everything inside it (an item with its submenu, a link, a block); a campaign's
- * change loses the field, and goes when it has nothing left to set.
+ * holds the reference goes with everything inside it. The same applies inside a campaign addition. When the
+ * added part itself goes, the whole addition goes. A set loses the field and goes when it has nothing left to set.
  *
  * What is built is parsed by the tree parser before anyone stores it. A reference a choice put in place (an address
  * kept for a missing link) may not suit its field: when the parser refuses a part that holds one, that reference is
  * left out instead and the tree is built again, so every stored tree is one the parser accepted and a choice never
  * makes a file unreadable. The tree is built again so only a few times: past that, every address still kept in it is
  * left out in one go, so a file cannot make the shop parse a tree once for each of its links. Any other refusal is
- * the file's fault and names its place in the file. A campaign's changes are parsed once: a change is not checked
- * against the part it sets until it is applied, and one that does not suit the part is passed over then.
+ * the file's fault and names its place in the file. Additions use the same fallback under their holders. A
+ * set loses a field whose part does not accept the address kept in it. Whatever else a set holds is checked against
+ * its part only when applied, and a set that does not suit the part is passed over then.
  *
  * What is built tells the places in the file of the references that stand in it: those a part kept, in parts that
  * stayed, and those a change kept, in fields that stayed. A reference that became "no link" stands nowhere.
+ *
+ * @phpstan-import-type Order from CampaignPositions
  */
 class ImportedTree
 {
-    private const PART_KIND = 'k';
-
     /**
      * @param ReferenceWalk $walk
-     * @param BlockKinds $blocks
+     * @param PartNeeds $needs
      * @param TreeParserInterface $parser
+     * @param CampaignPositions $positions
      */
     public function __construct(
         private readonly ReferenceWalk $walk,
-        private readonly BlockKinds $blocks,
-        private readonly TreeParserInterface $parser
+        private readonly PartNeeds $needs,
+        private readonly TreeParserInterface $parser,
+        private readonly CampaignPositions $positions
     ) {
     }
 
@@ -63,35 +65,28 @@ class ImportedTree
      * @param array<string,array<string,string|int>|null> $references By place in the file: what stands in place
      *     of the reference there; null leaves it out
      * @param array<string,true> $chosen The places whose reference a choice put in place
-     * @return array{tree: TreeInterface, kept: list<string>, placed: list<string>} The tree; the places of the
-     *     references a choice put in place that it holds; the places of every reference that stands in it
+     * @return array{tree: TreeInterface, kept: list<string>, placed: list<string>, order: Order}
      * @throws InvalidExportException
      */
     public function tree(array $document, string $path, array $references, array $chosen): array
     {
         for ($round = 0;; $round++) {
-            if ($round === F::MAX_KEEP_ROUNDS) {
-                $references = array_replace($references, array_fill_keys(array_keys($chosen), null));
-                $chosen = [];
-            }
             $built = $this->build($document, $path, $references, $chosen);
             try {
                 return [
                     'tree' => $this->parser->parse($this->json($built['document'], $path)),
                     'kept' => array_column($built['kept'], 'source'),
                     'placed' => $built['placed'],
+                    'order' => $this->positions->regular($document, $built['document']),
                 ];
             } catch (InvalidTreeException $fault) {
-                $source = $this->culprit($fault->getPath(), $built['kept']);
-                if ($source === null) {
+                if (!$this->fallback($fault, $round, $built['kept'], $references)) {
                     throw new InvalidExportException(
                         __('A menu of the file does not read as a menu of this shop.'),
                         $this->inFile($fault->getPath(), $path, $built['parts']),
                         $fault
                     );
                 }
-                $references[$source] = null;
-                unset($chosen[$source]);
             }
         }
     }
@@ -103,12 +98,13 @@ class ImportedTree
      * @param string $path The place of the changes in the file
      * @param array<string,array<string,string|int>|null> $references
      * @param array<string,true> $chosen
+     * @param Order $order
      * @return array{changes: list<ChangeInterface>, kept: list<string>, placed: list<string>}
      * @throws InvalidExportException
      */
-    public function changes(array $changes, string $path, array $references, array $chosen): array
+    public function changes(array $changes, string $path, array $references, array $chosen, array $order): array
     {
-        $built = $this->buildChanges($changes, $path, $references, $chosen);
+        $built = $this->buildChanges($changes, $path, $references, $chosen, $order);
         try {
             return [
                 'changes' => $this->parser->parseChanges($this->json($built['changes'], $path)),
@@ -131,11 +127,12 @@ class ImportedTree
      * @param string $path
      * @param array<string,array<string,string|int>|null> $references
      * @param array<string,true> $chosen
+     * @param Order $order
      * @return array{changes: list<mixed>, sources: list<int>, kept: list<string>, placed: list<string>} The changes
      *     built; the place in the file of each; the places of the references a choice put in place that they hold;
      *     the places of every reference that stands in them
      */
-    private function buildChanges(array $changes, string $path, array $references, array $chosen): array
+    private function buildChanges(array $changes, string $path, array $references, array $chosen, array $order): array
     {
         $built = [];
         $sources = [];
@@ -148,6 +145,20 @@ class ImportedTree
                 $sources[] = $index;
                 continue;
             }
+            $addition = $this->walk->addedParts($change);
+            if ($addition !== []) {
+                $added = $this->addition($change, $addition, $at, $references, $chosen, $order);
+                $this->positions->add($order, $change, $addition[ReferenceWalk::PART], $added['part']);
+                if ($added['part'] !== null) {
+                    $change[ReferenceWalk::PART] = $added['part'];
+                    $built[] = $change;
+                    $sources[] = $index;
+                    array_push($kept, ...$added['kept']);
+                    array_push($placed, ...$added['placed']);
+                }
+                continue;
+            }
+            $this->positions->relocate($order, $change);
             $lost = false;
             $fields = 0;
             $out = [];
@@ -158,6 +169,7 @@ class ImportedTree
                 }
                 $leftOut = false;
                 $standing = [];
+                $held = [];
                 $value = $this->walk->map(
                     $value,
                     $this->walk->at($at, $key),
@@ -168,7 +180,7 @@ class ImportedTree
                         $references,
                         $chosen,
                         &$leftOut,
-                        &$kept,
+                        &$held,
                         &$standing
                     ): mixed {
                         if (!array_key_exists($source, $references)) {
@@ -180,17 +192,18 @@ class ImportedTree
                         if ($references[$source] !== null) {
                             $standing[] = $source;
                             if (isset($chosen[$source])) {
-                                $kept[] = $source;
+                                $held[] = $source;
                             }
                         }
 
                         return $references[$source];
                     }
                 );
-                if ($leftOut) {
+                if ($leftOut || ($held !== [] && !$this->accepts($order, $change['id'] ?? null, $key, $value, $at))) {
                     $lost = true;
                     continue;
                 }
+                array_push($kept, ...$held);
                 array_push($placed, ...$standing);
                 $out[$key] = $value;
                 $fields++;
@@ -203,6 +216,142 @@ class ImportedTree
         }
 
         return ['changes' => $built, 'sources' => $sources, 'kept' => $kept, 'placed' => $placed];
+    }
+
+    /**
+     * Whether the part a set changes accepts a field with an address kept in it
+     *
+     * The field is tried on the part as the menu has it, within its holders. A part that is not there, or that does
+     * not read by itself, tells nothing about the field: the set is checked when it is applied.
+     *
+     * @param Order $order
+     * @param mixed $partId
+     * @param array-key $field
+     * @param mixed $value
+     * @param string $at
+     * @return bool
+     * @throws InvalidExportException
+     */
+    private function accepts(array $order, mixed $partId, int|string $field, mixed $value, string $at): bool
+    {
+        $holders = $partId === '' ? null : $this->positions->holders($order, $partId);
+        if ($holders === null || $holders === []) {
+            return true;
+        }
+        $part = array_shift($holders);
+
+        return $this->reads([$field => $value] + $part, $holders, $at) || !$this->reads($part, $holders, $at);
+    }
+
+    /**
+     * Whether a part reads as a part of a menu where it stands
+     *
+     * @param array<array-key,mixed> $part
+     * @param list<array<array-key,mixed>> $holders Innermost first
+     * @param string $at
+     * @return bool
+     * @throws InvalidExportException
+     */
+    private function reads(array $part, array $holders, string $at): bool
+    {
+        try {
+            $this->parser->parse($this->within($part, $holders, $at));
+
+            return true;
+        } catch (InvalidTreeException) {
+            return false;
+        }
+    }
+
+    /**
+     * A menu that holds one part, and around it only its holders
+     *
+     * @param array<array-key,mixed> $part
+     * @param list<array<array-key,mixed>> $holders Innermost first
+     * @param string $at
+     * @return string
+     * @throws InvalidExportException
+     */
+    private function within(array $part, array $holders, string $at): string
+    {
+        foreach ($holders as $holder) {
+            $part = $holder + [F::KIDS => [$part]];
+        }
+
+        return $this->json(['v' => 1, F::KIDS => [$part]], $at);
+    }
+
+    /**
+     * Check addresses in the added branch with its chain of holders.
+     *
+     * The change parser checks only the arguments of an addition. A refusal unrelated to an address
+     * remains for replay against the live tree.
+     *
+     * @param array<array-key,mixed> $change
+     * @param array{part:array<array-key,mixed>} $addition
+     * @param string $at
+     * @param array<string,array<string,string|int>|null> $references
+     * @param array<string,true> $chosen
+     * @param Order $order
+     * @return array{part: array<array-key,mixed>|null, kept: list<string>, placed: list<string>}
+     * @throws InvalidExportException
+     */
+    private function addition(
+        array $change,
+        array $addition,
+        string $at,
+        array $references,
+        array $chosen,
+        array $order
+    ): array {
+        $holders = $this->positions->holders($order, $change['in'] ?? null);
+        $place = str_repeat('kids[0].', count($holders ?? [])) . F::KIDS;
+        for ($round = 0;; $round++) {
+            $kept = [];
+            $parts = [];
+            $placed = [];
+            $added = $this->parts($addition, $at, $place, $references, $chosen, $kept, $parts, $placed);
+            $part = $added[0] ?? null;
+            if (!is_array($part)) {
+                return ['part' => null, 'kept' => [], 'placed' => []];
+            }
+            if ($kept !== [] && $holders !== null) {
+                try {
+                    $this->parser->parse($this->within(['id' => $change['id'] ?? null] + $part, $holders, $at));
+                } catch (InvalidTreeException $fault) {
+                    if ($this->fallback($fault, $round, $kept, $references)) {
+                        continue;
+                    }
+                }
+            }
+
+            return ['part' => $part, 'kept' => array_column($kept, 'source'), 'placed' => $placed];
+        }
+    }
+
+    /**
+     * Leave out the refused address, or all remaining choices on the last retry.
+     *
+     * @param InvalidTreeException $fault
+     * @param int $round
+     * @param list<array{part:string,reference:string,source:string}> $kept
+     * @param array<string,array<string,string|int>|null> $references
+     * @return bool Whether a choice was left out and the parts should be built again
+     */
+    private function fallback(InvalidTreeException $fault, int $round, array $kept, array &$references): bool
+    {
+        $source = $this->culprit($fault->getPath(), $kept);
+        if ($source === null) {
+            return false;
+        }
+        $references[$source] = null;
+        if ($round + 1 >= F::MAX_KEEP_ROUNDS) {
+            foreach ($kept as $reference) {
+                $references[$reference['source']] = null;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -262,14 +411,14 @@ class ImportedTree
     ): array {
         $built = [];
         foreach ($kids as $index => $part) {
-            $from = $this->walk->index($source, (int)$index);
+            $from = $this->walk->partPath($source, $index);
             $at = $this->walk->index($place, count($built));
             if (!is_array($part)) {
                 $built[] = $part;
                 $parts[$at] = $from;
                 continue;
             }
-            $optional = $this->optionalReferencesOf($part);
+            $optional = $this->needs->optional($part);
             $removed = false;
             $keptHere = [];
             $placedHere = [];
@@ -344,19 +493,6 @@ class ImportedTree
         }
 
         return $built;
-    }
-
-    /**
-     * The reference fields a part keeps itself without: those its kind of block declares, none for any other part
-     *
-     * @param array<array-key,mixed> $part
-     * @return list<string>
-     */
-    private function optionalReferencesOf(array $part): array
-    {
-        $kind = $part[self::PART_KIND] ?? null;
-
-        return is_string($kind) && $this->blocks->has($kind) ? $this->blocks->get($kind)->getOptionalReferences() : [];
     }
 
     /**

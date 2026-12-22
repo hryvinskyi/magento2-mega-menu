@@ -10,15 +10,18 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Menu;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidDesignException;
+use Hryvinskyi\MegaMenuApi\Api\Menu\MenuDesignReaderInterface;
 
 /**
  * Reads a menu's Design from its stored form, strictly
  *
  * A choice the stored form does not hold takes its default; a key the Design does not have, a value of the wrong
  * type and a choice the Design does not offer are refused with their place. The breakpoint of the bar is kept per
- * breakpoint set, as breakpoint set → breakpoint name, both written in lower-case letters and digits.
+ * breakpoint set, as breakpoint set → breakpoint name, both written in lower-case letters and digits. The accent is
+ * six hex digits after `#`, in either case, and kept in lower case, or '' for the theme's own.
  */
-class MenuDesignReader
+class MenuDesignReader implements MenuDesignReaderInterface
 {
     /**
      * The choices that take one of a few texts, with the texts they take; the first is the default
@@ -38,6 +41,16 @@ class MenuDesignReader
     private const UPPERCASE_BY_DEFAULT = true;
 
     /**
+     * Whether a bar of the menu's own items stays at the bottom of a narrow screen when the stored form does not say
+     */
+    private const BOTTOM_BAR_BY_DEFAULT = false;
+
+    /**
+     * An accent: `#` and six hex digits, and nothing after them, a newline included
+     */
+    private const ACCENT = '/^#[0-9a-f]{6}$/Di';
+
+    /**
      * A breakpoint set or a breakpoint: lower-case letters and digits, with at least one letter and nothing after
      * them, a newline included
      */
@@ -51,9 +64,7 @@ class MenuDesignReader
     }
 
     /**
-     * The Design of a menu nobody changed
-     *
-     * @return MenuDesignInterface
+     * @inheritDoc
      */
     public function defaults(): MenuDesignInterface
     {
@@ -85,17 +96,13 @@ class MenuDesignReader
     }
 
     /**
-     * Read a Design from its decoded stored form
-     *
-     * @param array<array-key,mixed> $stored
-     * @param string $path The place of the Design in a larger document, '' when it stands alone
-     * @return MenuDesignInterface
-     * @throws InvalidDesignException
+     * @inheritDoc
      */
     public function read(array $stored, string $path = ''): MenuDesignInterface
     {
+        $others = [MenuDesign::UPPERCASE, MenuDesign::BAR_FROM, MenuDesign::ACCENT, MenuDesign::BOTTOM_BAR];
         foreach (array_keys($stored) as $key) {
-            if (!isset(self::CHOICES[$key]) && $key !== MenuDesign::UPPERCASE && $key !== MenuDesign::BAR_FROM) {
+            if (!isset(self::CHOICES[$key]) && !in_array($key, $others, true)) {
                 throw new InvalidDesignException(
                     __('A menu\'s Design has no "%1".', (string)$key),
                     $this->path($path, (string)$key)
@@ -111,7 +118,9 @@ class MenuDesignReader
             $this->choice($stored, MenuDesign::ANIMATION, $path),
             $this->choice($stored, MenuDesign::MOBILE, $path),
             $this->choice($stored, MenuDesign::PICTURES, $path),
-            $this->choice($stored, MenuDesign::SUBMENUS, $path)
+            $this->choice($stored, MenuDesign::SUBMENUS, $path),
+            $this->accent($stored, $path),
+            $this->bottomBar($stored, $path)
         );
     }
 
@@ -156,6 +165,48 @@ class MenuDesignReader
             throw new InvalidDesignException(
                 __('The Design\'s "%1" is true or false.', MenuDesign::UPPERCASE),
                 $this->path($path, MenuDesign::UPPERCASE)
+            );
+        }
+
+        return $value;
+    }
+
+    /**
+     * The colour of the menu's active and hovered titles
+     *
+     * @param array<array-key,mixed> $stored
+     * @param string $path
+     * @return string `#rrggbb` in lower case, or '' for the theme's own
+     * @throws InvalidDesignException
+     */
+    private function accent(array $stored, string $path): string
+    {
+        $value = $stored[MenuDesign::ACCENT] ?? '';
+        if (!is_string($value) || ($value !== '' && preg_match(self::ACCENT, $value) !== 1)) {
+            throw new InvalidDesignException(
+                __('The Design\'s "%1" is a colour written # and six hex digits, or empty.', MenuDesign::ACCENT),
+                $this->path($path, MenuDesign::ACCENT)
+            );
+        }
+
+        return strtolower($value);
+    }
+
+    /**
+     * Whether a bar of the menu's own items stays at the bottom of a narrow screen
+     *
+     * @param array<array-key,mixed> $stored
+     * @param string $path
+     * @return bool
+     * @throws InvalidDesignException
+     */
+    private function bottomBar(array $stored, string $path): bool
+    {
+        $value = $stored[MenuDesign::BOTTOM_BAR] ?? self::BOTTOM_BAR_BY_DEFAULT;
+        if (!is_bool($value)) {
+            throw new InvalidDesignException(
+                __('The Design\'s "%1" is true or false.', MenuDesign::BOTTOM_BAR),
+                $this->path($path, MenuDesign::BOTTOM_BAR)
             );
         }
 

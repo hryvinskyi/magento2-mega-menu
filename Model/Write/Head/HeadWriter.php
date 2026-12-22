@@ -12,14 +12,16 @@ namespace Hryvinskyi\MegaMenu\Model\Write\Head;
 use Hryvinskyi\ExpressionTree\Api\Exception\InvalidExpressionException;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenMenuFactoryInterface;
 use Hryvinskyi\MegaMenu\Model\Written\WrittenParts;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 
 /**
- * Writes the head of a written menu from what was written: its rules, its hashes, the kinds and cache tags of its
- * blocks, and the menu's own choices of loading
+ * Writes the head of a written menu from what was written: its rules, its hashes — its stylesheet's first, since the
+ * bar's tells whether there is one — the kinds and cache tags of its blocks, and the loading choices of the Design it
+ * is shown in
  */
 class HeadWriter
 {
@@ -41,6 +43,7 @@ class HeadWriter
      * The head of a menu written for a store view
      *
      * @param MenuInterface $menu
+     * @param MenuDesignInterface $design the Design the menu is shown in
      * @param int $storeId
      * @param TreeInterface $tree the tree the menu was written from
      * @param list<WrittenEntryInterface> $bar
@@ -48,8 +51,13 @@ class HeadWriter
      * @throws InvalidExpressionException When a rule the tree holds is not one about a visit
      * @throws \JsonException When a text of the menu cannot be encoded
      */
-    public function head(MenuInterface $menu, int $storeId, TreeInterface $tree, array $bar): WrittenHeadInterface
-    {
+    public function head(
+        MenuInterface $menu,
+        MenuDesignInterface $design,
+        int $storeId,
+        TreeInterface $tree,
+        array $bar
+    ): WrittenHeadInterface {
         $rules = $this->rules->of($tree, $this->parts->partIds($bar));
         $kinds = [];
         $tags = [];
@@ -57,8 +65,8 @@ class HeadWriter
             $kinds[] = $block->getKind();
             $tags = [...$tags, ...$block->getCacheTags()];
         }
-        $design = $menu->getDesign();
-        $barHash = $this->hashes->bar($menu->getName(), $design, $bar);
+        $stylesHash = $this->hashes->styles($design, $bar);
+        $barHash = $this->hashes->bar($menu->getName(), $design, $bar, $stylesHash !== '');
         $submenusHash = $this->hashes->submenus($bar);
 
         return $this->menus->head(
@@ -74,7 +82,8 @@ class HeadWriter
             $this->sorted($kinds),
             $this->sorted($tags),
             $design->getPictures(),
-            $design->getSubmenus()
+            $design->getSubmenus(),
+            $stylesHash
         );
     }
 

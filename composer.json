@@ -16,6 +16,7 @@
         "hryvinskyi/magento2-category-availability": "^1.0",
         "hryvinskyi/magento2-clock": "^1.0",
         "hryvinskyi/magento2-expression-tree": "^1.0",
+        "hryvinskyi/magento2-icons": "^1.0",
         "hryvinskyi/magento2-mega-menu-api": "^1.0",
         "magento/framework": "*",
         "magento/module-backend": "*",
@@ -30,8 +31,17 @@
         "magento/module-store": "*",
         "magento/module-swatches": "*",
         "magento/module-theme": "*",
+        "magento/module-url-rewrite": "*",
         "psr/log": "^1.1 || ^2.0 || ^3.0",
         "symfony/console": "^5.4 || ^6.0 || ^7.0"
+    },
+    "require-dev": {
+        "symfony/process": "^5.4 || ^6.0 || ^7.0"
+    },
+    "suggest": {
+        "hryvinskyi/magento2-mega-menu-admin-ui": "The admin side: the menus page and the settings",
+        "hryvinskyi/magento2-mega-menu-frontend": "The storefront side: the menu's markup, styles, script and widget",
+        "hryvinskyi/magento2-mega-menu-hyva": "The menu on Hyvä themes"
     },
     "autoload": {
         "files": [

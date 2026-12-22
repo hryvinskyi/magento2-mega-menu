@@ -15,10 +15,11 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Visit\VisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\VisitFactoryInterface;
 
 /**
- * Delegates to the generated factory of the visit, dated by the clock of the visit's store view
+ * Delegates to the generated factory of the visit, dated by the clock of the visit's store view unless it is asked for
+ * a day
  *
  * The date is the day in the store's calendar, never the server's or UTC's: a rule "from 1 December" starts at
- * midnight where the shop is.
+ * midnight where the shop is. A visit asked for a day is of that day, whatever the clock says.
  */
 class VisitFactoryAdapter implements VisitFactoryInterface
 {
@@ -40,19 +41,27 @@ class VisitFactoryAdapter implements VisitFactoryInterface
         int $customerGroupId,
         string $pageType,
         ?int $categoryId,
-        ?string $cmsPage
+        ?string $cmsPage,
+        ?string $date = null
     ): VisitInterface {
-        return $this->visits->create()
-            ->withData($storeId, $customerGroupId, $this->today($storeId), true, $pageType, $categoryId, $cmsPage);
+        return $this->visits->create()->withData(
+            $storeId,
+            $customerGroupId,
+            $date ?? $this->today($storeId),
+            true,
+            $pageType,
+            $categoryId,
+            $cmsPage
+        );
     }
 
     /**
      * @inheritDoc
      */
-    public function forNoPage(int $storeId, int $customerGroupId): VisitInterface
+    public function forNoPage(int $storeId, int $customerGroupId, ?string $date = null): VisitInterface
     {
         return $this->visits->create()
-            ->withData($storeId, $customerGroupId, $this->today($storeId), false, '', null, null);
+            ->withData($storeId, $customerGroupId, $date ?? $this->today($storeId), false, '', null, null);
     }
 
     /**

@@ -25,8 +25,8 @@ class VersionStorageTest extends TestCase
     {
         $menu = Menus::stored('main-menu', 'Main menu');
 
-        Menus::versions()->saveDraft($menu->getId(), Menus::tree(['i_a']), 'admin');
-        Menus::versions()->saveDraft($menu->getId(), Menus::tree(['i_a', 'i_b']), 'editor');
+        Menus::versions()->saveDraft($menu->getId(), Menus::content(Menus::tree(['i_a'])), 'admin');
+        Menus::versions()->saveDraft($menu->getId(), Menus::content(Menus::tree(['i_a', 'i_b'])), 'editor');
 
         $versions = Menus::versions()->listOf($menu->getId());
         self::assertCount(1, $versions);
@@ -51,6 +51,7 @@ class VersionStorageTest extends TestCase
             $menu->getId(),
             1,
             Menus::parser()->print(Menus::tree(['i_a'])),
+            Menus::design(),
             '2000-01-01 00:00:00',
             '2000-01-01 00:00:00',
             'admin',

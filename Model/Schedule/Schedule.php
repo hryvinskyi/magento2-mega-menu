@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Schedule;
 
 use Hryvinskyi\MegaMenu\Model\Version\VersionLookupInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\SwitchInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\TreeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
@@ -18,9 +19,9 @@ use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeChangesInterface;
 
 /**
- * Answers which version of a stored menu is live at an instant, its tree, and when that changes
+ * Answers which version of a stored menu is live at an instant, its tree and Design, and when that changes
  */
-class Schedule implements ScheduleInterface
+class Schedule implements ScheduleInterface, LiveContentInterface
 {
     /**
      * @param VersionLookupInterface $versions
@@ -51,14 +52,28 @@ class Schedule implements ScheduleInterface
      */
     public function liveTreeAt(int $menuId, string $instant): ?TreeInterface
     {
-        $versions = $this->versions->listOf($menuId);
-        $regular = $this->rule->regularInEffect($versions, $instant)?->getTree();
-        $campaign = $this->rule->campaignLive($versions, $instant);
-        if ($regular === null || $campaign === null) {
-            return $regular;
-        }
+        return $this->contentAt($menuId, $instant)['tree'] ?? null;
+    }
 
-        return $this->changes->apply($regular, $campaign->getChanges());
+    /**
+     * @inheritDoc
+     */
+    public function contentAt(int $menuId, string $instant): ?array
+    {
+        $versions = $this->versions->listOf($menuId);
+        $regular = $this->rule->regularInEffect($versions, $instant);
+        $tree = $regular?->getTree();
+        if ($regular === null || $tree === null) {
+            return null;
+        }
+        $campaign = $this->rule->campaignLive($versions, $instant);
+
+        return [
+            'regularId' => $regular->getId(),
+            'version' => $campaign ?? $regular,
+            'tree' => $campaign === null ? $tree : $this->changes->apply($tree, $campaign->getChanges()),
+            'design' => $this->designOf($regular),
+        ];
     }
 
     /**
@@ -87,5 +102,18 @@ class Schedule implements ScheduleInterface
         );
 
         return array_slice($switches, 0, max(0, $limit));
+    }
+
+    /**
+     * The Design a regular version is shown in
+     *
+     * @param VersionInterface $regular
+     * @return MenuDesignInterface
+     * @throws \LogicException When it holds none, which only a campaign does
+     */
+    private function designOf(VersionInterface $regular): MenuDesignInterface
+    {
+        return $regular->getDesign()
+            ?? throw new \LogicException(sprintf('The regular version %d holds no Design.', $regular->getId()));
     }
 }

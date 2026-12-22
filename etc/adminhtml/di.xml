@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- Every admin page prints the glyphs of the icons a part may show, read from the list when the page is built. -->
+    <type name="Hryvinskyi\Icons\Model\PageGlyphs">
+        <arguments>
+            <argument name="providers" xsi:type="array">
+                <item name="mega_menu_part_icons" xsi:type="object">Hryvinskyi\MegaMenu\Model\Editing\PartIconGlyphNames</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- What a person changes in the admin is in the menus once the admin has answered; the scheduled pass follows
+         what is changed anywhere else. Built only for a request that changed something. -->
+    <type name="Magento\Framework\App\Response\Http">
+        <plugin name="hryvinskyi_mega_menu_follow_changes"
+                type="Hryvinskyi\MegaMenu\Plugin\FollowChangesAfterResponse"/>
+    </type>
+    <type name="Hryvinskyi\MegaMenu\Plugin\FollowChangesAfterResponse">
+        <arguments>
+            <argument name="ended" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tick\EndedRequest\Proxy</argument>
+            <argument name="follow" xsi:type="object">Hryvinskyi\MegaMenu\Model\Tick\FollowNow\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Hryvinskyi\MegaMenu\Model\Tick\EndedRequest">
+        <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session</argument>
+        </arguments>
+    </type>
+</config>

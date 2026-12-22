@@ -17,13 +17,14 @@ namespace Hryvinskyi\MegaMenu\Model\Catalogue;
 interface PageReaderInterface
 {
     /**
-     * The enabled page with an identifier, as one store view shows it
+     * The page with an identifier among those of a store view, switched on or not
      *
-     * A page assigned to the store view itself wins over one assigned to every store view, as on the storefront.
+     * One that is switched on wins, then one assigned to the store view itself over one assigned to every store view,
+     * so a page the storefront shows is the page it shows.
      *
      * @param int $storeId
      * @param string $identifier
-     * @return PageFactInterface|null Null when no enabled page has the identifier in the store view
+     * @return PageFactInterface|null Null when no page of the store view has the identifier
      */
     public function get(int $storeId, string $identifier): ?PageFactInterface;
 

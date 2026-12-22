@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Catalogue;
 
 /**
- * An enabled CMS page as one store view shows it
+ * A CMS page of one store view, switched on or not
  */
 interface PageFactInterface
 {
@@ -29,7 +29,14 @@ interface PageFactInterface
     public function getTitle(): string;
 
     /**
-     * Get the address the store view serves it at
+     * Whether it is switched on, so that the store view serves it
+     *
+     * @return bool
+     */
+    public function isActive(): bool;
+
+    /**
+     * Get the address the store view serves it at, or would serve it at once it is switched on
      *
      * @return string
      */

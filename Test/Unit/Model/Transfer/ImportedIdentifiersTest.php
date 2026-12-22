@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Transfer;
 
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCode;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TransferFixture as F;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
@@ -50,7 +49,6 @@ class ImportedIdentifiersTest extends TestCase
             'Main menu',
             MenuInterface::PLACE_HEADER,
             [1],
-            (new MenuDesignReader(new MenuFactoryFake()))->defaults(),
             '2026-11-16 09:30:00',
             'admin'
         );

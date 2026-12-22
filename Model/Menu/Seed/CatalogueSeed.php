@@ -22,6 +22,8 @@ use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
  */
 class CatalogueSeed implements MenuSeedInterface
 {
+    public const GROUP_ID = 'catalogue';
+
     private const CODE = 'catalogue';
 
     /**
@@ -30,7 +32,7 @@ class CatalogueSeed implements MenuSeedInterface
     private const DOCUMENT = [
         'v' => 1,
         'kids' => [[
-            'id' => 'catalogue',
+            'id' => self::GROUP_ID,
             'k' => 'cats',
             'root' => ['k' => 'root'],
             'rest' => true,

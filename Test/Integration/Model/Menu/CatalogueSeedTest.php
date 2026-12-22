@@ -70,10 +70,13 @@ class CatalogueSeedTest extends TestCase
             Objects::get(NewMenuFactoryInterface::class)->create('Catalogue menu', MenuInterface::PLACE_MANUAL, []),
             'admin'
         );
-        $draft = Menus::versions()->draftOf($menu->getId())->getTree();
+        $version = Menus::versions()->draftOf($menu->getId());
+        $draft = $version->getTree();
+        $design = $version->getDesign();
         self::assertNotNull($draft);
+        self::assertNotNull($design);
 
-        $written = Objects::get(MenuBuilder::class)->build($menu, $draft, self::DEFAULT_STORE_VIEW);
+        $written = Objects::get(MenuBuilder::class)->build($menu, $draft, $design, self::DEFAULT_STORE_VIEW);
 
         self::assertSame(
             [self::CATEGORY_GROUP],

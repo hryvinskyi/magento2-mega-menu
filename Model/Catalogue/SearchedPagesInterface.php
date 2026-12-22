@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Model\Catalogue;
 
 /**
- * The CMS pages one store view shows, read by title as well as by identifier
+ * The CMS pages of one store view, read by title as well as by identifier
  *
  * The wider role of PageReaderInterface: whoever offers pages to be chosen looks them up by their title, while
  * whoever writes a menu reads one page by the identifier a tree holds.

@@ -33,17 +33,19 @@ class PurgedTagsTest extends TestCase
      *
      * @param array<string, string> $rules
      * @param bool $pageRules Whether some rule of the menu asks about the page being viewed
+     * @param string $styles The hash of the menu's own styles
      */
     private static function written(
         string $bar,
         string $submenus,
         array $rules = [],
-        bool $pageRules = false
+        bool $pageRules = false,
+        string $styles = ''
     ): WrittenMenuInterface {
         $factory = new WrittenFactoryFake();
 
         return $factory->menu(
-            self::head($bar, $submenus, $rules, $pageRules),
+            self::head($bar, $submenus, $rules, $pageRules, $styles),
             'Main menu',
             (new MenuDesignReader(new MenuFactoryFake()))->defaults(),
             [$factory->entry('i_bar', 'i_bar', 'Bags')]
@@ -53,12 +55,14 @@ class PurgedTagsTest extends TestCase
     /**
      * @param array<string, string> $rules
      * @param bool $pageRules Whether some rule of the menu asks about the page being viewed
+     * @param string $styles The hash of the menu's own styles
      */
     private static function head(
         string $bar,
         string $submenus,
         array $rules = [],
-        bool $pageRules = false
+        bool $pageRules = false,
+        string $styles = ''
     ): WrittenHeadInterface {
         return (new WrittenFactoryFake())->head(
             self::MENU,
@@ -73,7 +77,8 @@ class PurgedTagsTest extends TestCase
             [],
             [],
             '',
-            ''
+            '',
+            $styles
         );
     }
 
@@ -88,10 +93,10 @@ class PurgedTagsTest extends TestCase
             . '{"type":"page_type","value":"category"}]}';
 
         return [
-            'the first write of a menu for a store view: the bar, the submenus and every page of the store view' => [
+            'the first write of a menu for a store view: the bar, the submenus, the stylesheet and every page' => [
                 null,
                 self::written('bar-1', 'subs-1'),
-                ['mgm_7', 'mgm_s_7', 'mgm_h_2'],
+                ['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_2'],
             ],
             'the same bar, the same submenus, the same rules: nothing' => [
                 self::head('bar-1', 'subs-1', ['b_inner' => $retail]),
@@ -107,6 +112,11 @@ class PurgedTagsTest extends TestCase
                 self::head('bar-1', 'subs-1'),
                 self::written('bar-1', 'subs-2'),
                 ['mgm_s_7'],
+            ],
+            'an own style changed: the stylesheet, and the bar, whose link names the stylesheet by its content' => [
+                self::head('bar-1', 'subs-1', [], false, 'styles-1'),
+                self::written('bar-1', 'subs-1', [], false, 'styles-2'),
+                ['mgm_7', 'mgm_st_7'],
             ],
             'both changed: the bar and the submenus' => [
                 self::head('bar-1', 'subs-1'),
@@ -156,16 +166,19 @@ class PurgedTagsTest extends TestCase
         self::assertSame($expected, (new PurgedTags(new MenuCacheTags()))->afterWrite($before, $after));
     }
 
-    public function testAWrittenMenuRemovedForAStoreViewCleansItsMenuAndThePagesOfThatStoreView(): void
+    public function testAWrittenMenuRemovedForAStoreViewCleansItsMenuItsStylesheetAndThePagesOfThatStoreView(): void
     {
         self::assertSame(
-            ['mgm_7', 'mgm_s_7', 'mgm_h_2'],
+            ['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_2'],
             (new PurgedTags(new MenuCacheTags()))->afterRemoval(self::MENU, self::STORE)
         );
     }
 
-    public function testAMenuGoneAltogetherCleansTheBarAndTheSubmenusOfThatMenu(): void
+    public function testAMenuGoneAltogetherCleansTheBarTheSubmenusAndTheStylesheetOfThatMenu(): void
     {
-        self::assertSame(['mgm_7', 'mgm_s_7'], (new PurgedTags(new MenuCacheTags()))->afterRemoval(self::MENU));
+        self::assertSame(
+            ['mgm_7', 'mgm_s_7', 'mgm_st_7'],
+            (new PurgedTags(new MenuCacheTags()))->afterRemoval(self::MENU)
+        );
     }
 }

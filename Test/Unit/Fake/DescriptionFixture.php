@@ -10,9 +10,11 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Fake;
 
 use Hryvinskyi\MegaMenu\Model\Editing\KindDescriptions;
+use Hryvinskyi\MegaMenu\Model\Product\Source\ProductSources;
 use Hryvinskyi\MegaMenu\Model\Reference\LinkKinds;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\PartKinds;
 use Hryvinskyi\MegaMenu\Model\Tree\Structure\SubmenuStructures;
+use Hryvinskyi\MegaMenu\Model\Tree\Check\PartDesignChecker;
 use Hryvinskyi\MegaMenu\Model\Tree\TreeParser;
 use Hryvinskyi\MegaMenu\Model\Tree\ValuesReader;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\FieldDescriptionInterface;
@@ -21,15 +23,15 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Editing\KindDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Tree\PartInterface;
 use Hryvinskyi\MegaMenuApi\Api\BlockKindInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\ReferenceDescriptionInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Editing\StartingPartInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Editing\SubmenuDescriptionInterface;
 use Hryvinskyi\MegaMenuApi\Api\LinkKindInterface;
+use Hryvinskyi\MegaMenuApi\Api\Tree\Place;
 
 /**
  * Every kind the shop registers, each the real one, with the descriptions they answer with
  *
- * The product sources the shop has are the one the pool below registers, so a products block offers a choice. A
- * field whose written form no field type carries — a path, an identifier, an attribute code — takes its value from
- * `$forms`, keyed by the field's name.
+ * The product sources the shop has are the one the pool below registers, so a products block offers a choice.
  */
 class DescriptionFixture
 {
@@ -39,16 +41,14 @@ class DescriptionFixture
     public const SOURCE = 'picked';
 
     /**
+     * The category the item of a new submenu leads to
+     */
+    public const ITEM_CATEGORY = 3;
+
+    /**
      * The orders a category group may put its categories in, as the container registers them
      */
     public const ORDERS = ['pos', 'name', 'count'];
-
-    /**
-     * A value for a field whose written form its description cannot carry, by the field's name
-     *
-     * @var array<string,string>
-     */
-    public array $forms = ['file' => 'mega_menu/banner.jpg'];
 
     /**
      * @var PartKinds
@@ -76,6 +76,11 @@ class DescriptionFixture
     public readonly TreeParser $parser;
 
     /**
+     * @var PartDesignChecker
+     */
+    public readonly PartDesignChecker $designs;
+
+    /**
      * @var ValuesReader
      */
     private readonly ValuesReader $values;
@@ -91,10 +96,13 @@ class DescriptionFixture
             $shop->block($block);
         }
         $this->parts = TreeFixture::partKindsOver($shop->blockKinds());
-        $this->submenus = TreeFixture::submenuStructures();
+        $this->submenus = TreeFixture::submenuStructures(
+            new ProductSources([new ProductSourceFake(self::SOURCE)])
+        );
         $this->references = ReferenceKindsFixture::kinds();
         $this->descriptions = new KindDescriptions($this->parts, $this->submenus, $this->references);
         $this->parser = TreeFixture::parserOver($this->parts);
+        $this->designs = TreeFixture::designChecker($this->parts);
         $this->values = new ValuesReader(new TreeFactoryFake());
     }
 
@@ -193,6 +201,51 @@ class DescriptionFixture
     }
 
     /**
+     * The stored form of the parts a submenu starts with, under an item whose category has subcategories
+     *
+     * A part of that category's own takes it for the reference its kind requires, as a screen that knows the
+     * catalogue gives it.
+     *
+     * @param string $submenu
+     * @return list<array<string,mixed>>
+     */
+    public function startOf(string $submenu): array
+    {
+        foreach ($this->descriptions->submenus() as $description) {
+            if ($description->getCode() === $submenu) {
+                return $this->started($description->getStartingParts(), 'p');
+            }
+        }
+
+        throw new \LogicException(sprintf('No shape of submenu is described as "%s".', $submenu));
+    }
+
+    /**
+     * The stored form of parts a submenu starts with
+     *
+     * @param list<StartingPartInterface> $parts
+     * @param string $id What the id of each starts with
+     * @return list<array<string,mixed>>
+     */
+    private function started(array $parts, string $id): array
+    {
+        $stored = [];
+        foreach ($parts as $at => $part) {
+            $values = $part->getValues();
+            foreach ($part->isOfItemCategory() ? $this->partKind($part->getKind())->getFields() : [] as $field) {
+                if ($field->isRequired() && $field->getType() === FieldType::Reference) {
+                    $values[$field->getName()] = ['k' => 'cat', 'id' => self::ITEM_CATEGORY];
+                }
+            }
+            $kids = $this->started($part->getParts(), $id . $at);
+            $values += $kids === [] ? [] : ['kids' => $kids];
+            $stored[] = ['id' => $id . $at, 'k' => $part->getKind()] + $values;
+        }
+
+        return $stored;
+    }
+
+    /**
      * A value the field's own description allows
      *
      * @param FieldDescriptionInterface $field
@@ -200,10 +253,6 @@ class DescriptionFixture
      */
     public function value(FieldDescriptionInterface $field): mixed
     {
-        if (isset($this->forms[$field->getName()])) {
-            return $this->forms[$field->getName()];
-        }
-
         return match ($field->getType()) {
             FieldType::Text => str_repeat('a', min(5, $field->getMaxLength() ?? 5)),
             FieldType::Flag => true,
@@ -215,22 +264,102 @@ class DescriptionFixture
             FieldType::Screens, FieldType::Widths => [],
             FieldType::Record => $this->recordOf($field),
             FieldType::RecordList => [$this->recordOf($field)],
+            FieldType::Colour => '#a13a1c',
+            FieldType::Icon => $field->getChoices()[0]->getValue(),
+            FieldType::Picture => 'wysiwyg/a.jpg',
+            FieldType::ShownPicture => ['file' => 'wysiwyg/a.jpg', 'w' => 280, 'h' => 350],
         };
+    }
+
+    /**
+     * Every value a field of a design offers, as it is stored: a choice written in digits is a number
+     *
+     * @param FieldDescriptionInterface $field
+     * @return list<mixed>
+     */
+    public function offered(FieldDescriptionInterface $field): array
+    {
+        return match ($field->getType()) {
+            FieldType::Choice, FieldType::Icon => array_map(
+                static fn (object $choice): string|int => ctype_digit($choice->getValue())
+                    ? (int)$choice->getValue()
+                    : $choice->getValue(),
+                $field->getChoices()
+            ),
+            FieldType::Picture => ['wysiwyg/a.jpg', 'mega_menu/b.PNG'],
+            default => [$this->value($field)],
+        };
+    }
+
+    /**
+     * A value of the field's type that the field does not offer; 17 is no size, weight, spacing or corner
+     *
+     * @param FieldDescriptionInterface $field
+     * @return mixed
+     */
+    public function outside(FieldDescriptionInterface $field): mixed
+    {
+        $numbers = array_filter(
+            $field->getChoices(),
+            static fn (object $choice): bool => ctype_digit($choice->getValue())
+        );
+
+        return match ($field->getType()) {
+            FieldType::Choice => $numbers === [] ? 'not-a-choice' : 17,
+            FieldType::Colour => 'red',
+            FieldType::Icon => 'not_an_icon',
+            FieldType::Picture => 'mega_menu/a.svg',
+            FieldType::Flag => 'yes',
+            default => throw new \LogicException(sprintf('A design field of the type "%s".', $field->getType()->value)),
+        };
+    }
+
+    /**
+     * The place a design field is shown in: the first its condition names, else the first of its kind
+     *
+     * @param KindDescriptionInterface $kind
+     * @param FieldDescriptionInterface $field
+     * @return Place
+     */
+    public function placeOf(KindDescriptionInterface $kind, FieldDescriptionInterface $field): Place
+    {
+        return $field->getShownWhen()?->getPlaces()[0] ?? $kind->getPlaces()[0];
     }
 
     /**
      * One record of a field that holds records, with a value for each of its required fields
      *
+     * Beside the members given, each required member takes a value of the first field of its name whose condition
+     * the record meets, so a member shown for one value of a sibling takes a value of its own kind.
+     *
      * @param FieldDescriptionInterface $field
+     * @param array<string,mixed> $given
      * @return array<string,mixed>
      */
-    public function recordOf(FieldDescriptionInterface $field): array
+    public function recordOf(FieldDescriptionInterface $field, array $given = []): array
     {
-        $record = [];
+        $record = $given;
+        $chosen = [];
         foreach ($field->getFields() as $member) {
-            if ($member->isRequired()) {
-                $record[$member->getName()] = $this->value($member);
+            $name = $member->getName();
+            if (!$member->isRequired() || array_key_exists($name, $given) || isset($chosen[$name])) {
+                continue;
             }
+            $named = array_filter(
+                $field->getFields(),
+                static fn (FieldDescriptionInterface $other): bool => $other->getName() === $name
+            );
+            $meeting = array_filter($named, static function (FieldDescriptionInterface $other) use ($record): bool {
+                foreach ($other->getShownWhen()?->getValues() ?? [] as $sibling => $values) {
+                    if (!in_array($record[$sibling] ?? null, $values, true)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+            $record[$name] = $this->value(array_values($meeting === [] ? $named : $meeting)[0]);
+            $chosen[$name] = true;
         }
 
         return $record;

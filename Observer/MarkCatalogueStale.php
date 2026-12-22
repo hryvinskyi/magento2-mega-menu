@@ -17,8 +17,7 @@ use Magento\Framework\Event\ObserverInterface;
 /**
  * Marks the written menus stale when a category, a CMS page or a CMS block itself was saved, deleted or moved
  *
- * Only the mark is made here, in the request and the transaction of the change; the menus are written by the
- * scheduled pass.
+ * Only the mark is made here, in the transaction of the change; the menus are written by the pass that follows it.
  */
 class MarkCatalogueStale implements ObserverInterface
 {

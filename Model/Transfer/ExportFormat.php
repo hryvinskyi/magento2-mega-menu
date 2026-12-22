@@ -19,7 +19,8 @@ namespace Hryvinskyi\MegaMenu\Model\Transfer;
  * ```
  *
  * The first member names the format and holds its number. Every reference is in its portable form, so the file
- * holds no row id of the shop it came from. The largest file read is the import contract's
+ * holds no row id of the shop it came from. A campaign has both `starts_at` and `ends_at` or neither: a campaign
+ * without them is not scheduled. The largest file read is the import contract's
  * `MenuImportInterface::MAX_BYTES`.
  */
 class ExportFormat

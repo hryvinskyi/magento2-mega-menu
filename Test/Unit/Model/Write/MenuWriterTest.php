@@ -10,8 +10,11 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenu\Test\Unit\Model\Write;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
+use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Hryvinskyi\MegaMenu\Model\Cache\MenuCacheTags;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
+use Hryvinskyi\MegaMenu\Model\Schedule\LiveContentInterface;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWriter;
 use Hryvinskyi\MegaMenu\Model\Write\MenuWritingInterface;
 use Hryvinskyi\MegaMenu\Model\Write\PairLock;
@@ -19,15 +22,14 @@ use Hryvinskyi\MegaMenu\Model\Write\PairWriter;
 use Hryvinskyi\MegaMenu\Model\Write\PurgedTags;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\CachePurgerFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\LockManagerFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\LoggerFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\MenuLogFake;
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\ScheduleFixture;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\VisitFixture as V;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WriteFixture as F;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\WrittenStoreFake;
-use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
-use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
-use Hryvinskyi\MegaMenuApi\Api\ScheduleInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use PHPUnit\Framework\TestCase;
 
@@ -53,11 +55,17 @@ class MenuWriterTest extends TestCase
      */
     private MenuLogFake $log;
 
+    /**
+     * @var LoggerFake
+     */
+    private LoggerFake $logger;
+
     protected function setUp(): void
     {
         $this->store = new WrittenStoreFake();
         $this->purger = new CachePurgerFake();
         $this->log = new MenuLogFake();
+        $this->logger = new LoggerFake();
     }
 
     /**
@@ -79,9 +87,14 @@ class MenuWriterTest extends TestCase
     private function writer(?MenuRepositoryInterface $menus = null): MenuWriter
     {
         $schedule = $this->createStub(ScheduleInterface::class);
-        $schedule->method('liveTreeAt')
-            ->willReturn(TreeFixture::parser()->parse(self::tree([self::item('i_live', 'Live item')])));
         $schedule->method('nextSwitchAfter')->willReturn(null);
+        $live = $this->createStub(LiveContentInterface::class);
+        $live->method('contentAt')->willReturn([
+            'regularId' => 1,
+            'version' => ScheduleFixture::regular(1, 1, '2026-12-01 10:00:00'),
+            'tree' => TreeFixture::parser()->parse(self::tree([self::item('i_live', 'Live item')])),
+            'design' => F::design([]),
+        ]);
         if ($menus === null) {
             $menus = $this->createStub(MenuRepositoryInterface::class);
             $menus->method('get')->willReturn(F::menu());
@@ -94,6 +107,7 @@ class MenuWriterTest extends TestCase
             $menus,
             new PairWriter(
                 $schedule,
+                $live,
                 $menus,
                 $builder,
                 $this->store,
@@ -106,25 +120,38 @@ class MenuWriterTest extends TestCase
             ),
             $this->store,
             $this->purger,
-            $this->log
+            $this->log,
+            $this->logger
         );
     }
 
-    public function testAPublishIsOneLineOfTheLogWhateverTheNumberOfStoreViewsItWrote(): void
+    public function testEachPublishAndEachSwitchIsOneLineOfTheLogWithEveryTagPurgedForItEvenWhenNoWrittenMenuChanged(): void
     {
         $writer = $this->writer();
+        $storeIds = [F::STORE, self::SECOND_STORE];
 
-        $writer->writeFor(7, [F::STORE, self::SECOND_STORE], MenuWritingInterface::PUBLISHED);
-        $writer->writeFor(7, [F::STORE, self::SECOND_STORE], MenuWritingInterface::PUBLISHED);
+        $writer->writeFor(7, $storeIds, MenuWritingInterface::PUBLISHED, ['mgm_h_2', 'mgm_h_3']);
+        $writer->writeFor(7, $storeIds, MenuWritingInterface::PUBLISHED, ['mgm_h_2']);
+        $writer->writeFor(7, $storeIds, MenuWritingInterface::SWITCHED);
+        $writer->writeFor(7, $storeIds, MenuWritingInterface::NIGHTLY);
 
         self::assertSame(
-            [[
-                'menu' => 'main-menu',
-                'store_ids' => [F::STORE, self::SECOND_STORE],
-                'reason' => 'published',
-                'tags' => ['mgm_7', 'mgm_s_7', 'mgm_h_1', 'mgm_h_2'],
-            ]],
-            array_column($this->log->lines, 'context')
+            [
+                ['Menu published', [
+                    'menu' => 'main-menu',
+                    'store_ids' => $storeIds,
+                    'reason' => 'published',
+                    'tags' => ['mgm_h_2', 'mgm_h_3', 'mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_1'],
+                ]],
+                ['Menu published', [
+                    'menu' => 'main-menu',
+                    'store_ids' => [],
+                    'reason' => 'published',
+                    'tags' => ['mgm_h_2'],
+                ]],
+                ['Menu switched', ['menu' => 'main-menu', 'store_ids' => [], 'reason' => 'switched', 'tags' => []]],
+            ],
+            array_map(static fn (array $line): array => [$line['what'], $line['context']], $this->log->lines)
         );
     }
 
@@ -138,7 +165,7 @@ class MenuWriterTest extends TestCase
         );
 
         self::assertSame(
-            [[F::STORE, self::SECOND_STORE], [['mgm_7', 'mgm_s_7', 'mgm_h_1']]],
+            [[F::STORE, self::SECOND_STORE], [['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_1']]],
             [$changed, $this->purger->purges]
         );
     }
@@ -162,7 +189,7 @@ class MenuWriterTest extends TestCase
             [
                 [self::SECOND_STORE],
                 [[F::STORE, 'The written menu of 7:1 could not be saved.']],
-                [['mgm_7', 'mgm_s_7', 'mgm_h_2']],
+                [['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_2']],
                 [[self::SECOND_STORE]],
             ],
             [
@@ -174,13 +201,39 @@ class MenuWriterTest extends TestCase
         );
     }
 
-    public function testWithNobodyToHandItToAFailedWriteIsThrown(): void
+    public function testWithNobodyToHandItToAFailedWriteIsThrownOnceWhatWasWrittenBeforeItIsPurged(): void
     {
-        $this->store->failingStoreIds = [F::STORE];
+        $this->store->failingStoreIds = [self::SECOND_STORE];
+        $thrown = '';
 
-        $this->expectExceptionMessage('The written menu of 7:1 could not be saved.');
+        try {
+            $this->writer()->writeFor(7, [F::STORE, self::SECOND_STORE], MenuWritingInterface::PUBLISHED);
+        } catch (\RuntimeException $failure) {
+            $thrown = $failure->getMessage();
+        }
 
-        $this->writer()->writeFor(7, [F::STORE], MenuWritingInterface::PUBLISHED);
+        self::assertSame(
+            ['The written menu of 7:2 could not be saved.', [['mgm_7', 'mgm_s_7', 'mgm_st_7', 'mgm_h_1']]],
+            [$thrown, $this->purger->purges]
+        );
+    }
+
+    public function testAFailedWriteIsToldEvenWhenWhatWasWrittenBeforeItCannotBePurged(): void
+    {
+        $this->store->failingStoreIds = [self::SECOND_STORE];
+        $this->purger->failure = new \RuntimeException('The cache is away.');
+        $thrown = '';
+
+        try {
+            $this->writer()->writeFor(7, [F::STORE, self::SECOND_STORE], MenuWritingInterface::PUBLISHED);
+        } catch (\RuntimeException $failure) {
+            $thrown = $failure->getMessage();
+        }
+
+        self::assertSame(
+            ['The written menu of 7:2 could not be saved.', [$this->purger->failure]],
+            [$thrown, array_column(array_column($this->logger->entries, 'context'), 'exception')]
+        );
     }
 
     public function testWritingEveryMenuHandsOverAMenuThatCannotBeReadAndStillWritesTheMenusAfterIt(): void
@@ -229,7 +282,6 @@ class MenuWriterTest extends TestCase
                     'Menu ' . $menuId,
                     MenuInterface::PLACE_HEADER,
                     [],
-                    (new MenuDesignReader($factory))->defaults(),
                     '2026-12-01 10:00:00',
                     'console'
                 );

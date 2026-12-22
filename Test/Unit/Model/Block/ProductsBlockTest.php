@@ -86,24 +86,19 @@ class ProductsBlockTest extends TestCase
         self::assertSame(['Dresses', F::url(20), 3], [$all->getTitle(), $all->getLink()?->getUrl(), $all->getCount()]);
     }
 
-    /**
-     * @return array<string, array{array<string, mixed>}>
-     */
-    public static function leftOut(): array
+    public function testTheBlockIsLeftOutWhenItsCategoryIsNotAvailable(): void
     {
-        return [
-            'the source chooses no product of the category' => [['cat' => ['k' => 'cat', 'id' => 21]]],
-            'the category is not available' => [['cat' => ['k' => 'cat', 'id' => 12]]],
-        ];
+        self::assertNull(self::written($this->shop(), ['cat' => ['k' => 'cat', 'id' => 12]]));
     }
 
-    /**
-     * @param array<string, mixed> $fields
-     */
-    #[DataProvider('leftOut')]
-    public function testTheBlockIsLeftOutWhenItHasNoProductToName(array $fields): void
+    public function testWithNoProductToNameItKeepsItsHeadingAndTheTagThatRebuildsItWhenProductsChange(): void
     {
-        self::assertNull(self::written($this->shop(), $fields));
+        $block = self::written($this->shop(), ['t' => ['*' => 'New in skirts'], 'cat' => ['k' => 'cat', 'id' => 21]]);
+
+        self::assertNotNull($block);
+        self::assertSame('New in skirts', $block->getTitle());
+        self::assertSame(['source' => 'picked', 'ids' => []], $block->getValues());
+        self::assertSame(['cat_p'], $block->getCacheTags());
     }
 
     /**

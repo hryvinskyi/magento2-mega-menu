@@ -21,8 +21,16 @@ class CachePurgerFake implements CachePurgerInterface
      */
     public array $purges = [];
 
+    /**
+     * @var \Throwable|null What every purge fails with
+     */
+    public ?\Throwable $failure = null;
+
     public function purge(array $tags): void
     {
+        if ($this->failure !== null) {
+            throw $this->failure;
+        }
         if ($tags !== []) {
             $this->purges[] = $tags;
         }

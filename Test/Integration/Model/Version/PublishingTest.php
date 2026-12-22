@@ -14,10 +14,12 @@ use Hryvinskyi\MegaMenu\Model\Menu\LiveChanges;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Menus;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\Objects;
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\RecordingEventManager;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\VersionInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\NothingToPublishException;
 use Hryvinskyi\MegaMenuApi\Api\HeaderPlacementInterface;
 use Hryvinskyi\MegaMenuApi\Api\PublishingInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\PublishingScheduleInterface;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Test\Fixture\Store as StoreFixture;
@@ -80,10 +82,73 @@ class PublishingTest extends TestCase
         );
     }
 
+    #[DataFixtureBeforeTransaction(StoreFixture::class, as: 'second')]
+    public function testADraftPlacedInOneMoreStoreViewTakesItsHeaderOnlyWhenItIsPublished(): void
+    {
+        $second = $this->secondStoreId();
+        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_home']));
+        $this->storeRegular($menu->getId(), 1, ['i_home'], self::LONG_AGO);
+        Objects::get(HeaderSlotsInterface::class)->assign($menu->getId(), [self::DEFAULT_STORE_VIEW]);
+        $events = new RecordingEventManager(Objects::get(ManagerInterface::class));
+        $header = Objects::get(HeaderPlacementInterface::class);
+
+        Menus::versions()->saveDraft(
+            $menu->getId(),
+            Menus::content(
+                Menus::tree(['i_home']),
+                null,
+                Menus::placement(MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW, $second])
+            ),
+            'admin'
+        );
+        $saved = [
+            $header->menuIdOf($second),
+            Menus::repository()->get($menu->getId())->getStoreIds(),
+            Menus::versions()->unpublishedChanges($menu->getId()),
+        ];
+        $this->publishing($events)->publish($menu->getId(), 'admin');
+
+        self::assertSame(
+            [
+                [null, [self::DEFAULT_STORE_VIEW], 1],
+                [$menu->getId(), [self::DEFAULT_STORE_VIEW, $second]],
+                [['menu_id' => $menu->getId(), 'reason' => 'published', 'store_ids' => [$second]]],
+            ],
+            [
+                $saved,
+                [$header->menuIdOf($second), Menus::repository()->get($menu->getId())->getStoreIds()],
+                $events->dataOf(LiveChanges::EVENT),
+            ]
+        );
+    }
+
+    public function testADraftThatDiffersOnlyInItsDesignIsOneChangeAndIsPublished(): void
+    {
+        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_home']));
+        $this->publishing()->publish($menu->getId(), 'admin');
+        Menus::versions()->saveDraft(
+            $menu->getId(),
+            Menus::content(
+                Menus::tree(['i_home']),
+                Menus::design(['hl' => '#7a4b1f']),
+                Menus::placement(MenuInterface::PLACE_HEADER, [self::DEFAULT_STORE_VIEW])
+            ),
+            'admin'
+        );
+
+        $changes = Menus::versions()->unpublishedChanges($menu->getId());
+        $published = $this->publishing()->publish($menu->getId(), 'admin');
+
+        self::assertSame(
+            [1, 2, '#7a4b1f'],
+            [$changes, $published->getNumber(), $published->getDesign()?->getAccent()]
+        );
+    }
+
     public function testADraftThatDoesNotDifferFromWhatIsLiveIsRefusedAndNothingIsStored(): void
     {
         $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_home']));
-        $this->storeRegular($menu->getId(), 1, ['i_home'], self::LONG_AGO);
+        $this->publishing()->publish($menu->getId(), 'admin');
 
         try {
             $this->publishing()->publish($menu->getId(), 'admin');
@@ -91,6 +156,30 @@ class PublishingTest extends TestCase
         } catch (NothingToPublishException) {
             self::assertSame([1], $this->numbersOf($menu->getId()));
         }
+    }
+
+    public function testPublishingNowTakesThePlaceOfAPublishWaitingForItsTime(): void
+    {
+        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_home']));
+        $this->storeRegular($menu->getId(), 1, ['i_old'], self::LONG_AGO);
+        $schedule = Objects::get(PublishingScheduleInterface::class);
+        $schedule->publishAt(
+            $menu->getId(),
+            new \DateTimeImmutable('2030-06-01 10:00:00', new \DateTimeZone('UTC')),
+            'admin',
+            ''
+        );
+
+        $published = $this->publishing()->publish($menu->getId(), 'admin');
+
+        self::assertSame(
+            [null, [1, 2], $published->getId()],
+            [
+                $schedule->pendingOf($menu->getId()),
+                $this->numbersOf($menu->getId()),
+                Menus::versions()->regularInEffect($menu->getId())?->getId(),
+            ]
+        );
     }
 
     public function testAMenuNeverPublishedIsPublishedEvenWithAnEmptyDraft(): void
@@ -110,12 +199,9 @@ class PublishingTest extends TestCase
     }
 
     #[Config('hryvinskyi_mega_menu/versions/keep', 10)]
-    public function testPublishingKeepsTheTenNewestReplacedVersionsTheLiveOneAndEveryCampaign(): void
+    public function testPublishingKeepsTheTenNewestPublishedVersionsTheLiveOneCountedAndEveryCampaign(): void
     {
-        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_new']));
-        for ($number = 1; $number <= 12; $number++) {
-            $this->storeRegular($menu->getId(), $number, ['i_old'], sprintf('2000-01-%02d 00:00:00', $number));
-        }
+        $menu = $this->menuPublishedTwelveTimes();
         $campaign = Menus::versionStore()->insertCampaign(
             $menu->getId(),
             'Black Friday',
@@ -129,9 +215,32 @@ class PublishingTest extends TestCase
         $this->publishing()->publish($menu->getId(), 'admin');
 
         self::assertSame(
-            [[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], VersionInterface::KIND_CAMPAIGN],
+            [[4, 5, 6, 7, 8, 9, 10, 11, 12, 13], VersionInterface::KIND_CAMPAIGN],
             [$this->numbersOf($menu->getId()), Menus::versionStore()->find($campaign)?->getKind()]
         );
+    }
+
+    #[Config('hryvinskyi_mega_menu/versions/keep', 10)]
+    public function testSavingALowerNumberToKeepRemovesTheOldestVersionsWithoutAPublish(): void
+    {
+        $menu = $this->menuPublishedTwelveTimes();
+
+        Objects::get(ManagerInterface::class)->dispatch(
+            'admin_system_config_changed_section_hryvinskyi_mega_menu',
+            ['website' => '', 'store' => '', 'changed_paths' => ['hryvinskyi_mega_menu/versions/keep']]
+        );
+
+        self::assertSame([3, 4, 5, 6, 7, 8, 9, 10, 11, 12], $this->numbersOf($menu->getId()));
+    }
+
+    private function menuPublishedTwelveTimes(): MenuInterface
+    {
+        $menu = Menus::stored('main-menu', 'Main menu', [self::DEFAULT_STORE_VIEW], Menus::tree(['i_new']));
+        for ($number = 1; $number <= 12; $number++) {
+            $this->storeRegular($menu->getId(), $number, ['i_old'], sprintf('2000-01-%02d 00:00:00', $number));
+        }
+
+        return $menu;
     }
 
     /**
@@ -146,6 +255,7 @@ class PublishingTest extends TestCase
             $menuId,
             $number,
             Menus::parser()->print(Menus::tree($itemIds)),
+            Menus::design(),
             $liveFrom,
             $liveFrom,
             'admin',

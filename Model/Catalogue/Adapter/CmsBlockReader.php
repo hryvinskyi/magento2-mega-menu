@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenu\Model\Catalogue\Adapter;
 use Hryvinskyi\MegaMenu\Model\Catalogue\CmsBlockReaderInterface;
 use Magento\Cms\Api\Data\BlockInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Magento\Framework\EntityManager\MetadataPool;
 use Magento\Store\Model\Store;
 
@@ -38,22 +39,34 @@ class CmsBlockReader implements CmsBlockReaderInterface
      */
     public function idOf(int $storeId, string $identifier): ?int
     {
+        $select = $this->enabledIn($storeId)
+            ->columns('block.block_id')
+            ->where('block.identifier = ?', $identifier)
+            ->limit(1);
+        $id = $this->resource->getConnection()->fetchOne($select);
+
+        return is_numeric($id) ? (int)$id : null;
+    }
+
+    /**
+     * Select enabled blocks in storefront precedence order. Each reader adds only the columns it needs.
+     *
+     * @param int $storeId
+     * @return Select
+     */
+    public function enabledIn(int $storeId): Select
+    {
         $link = $this->metadata->getMetadata(BlockInterface::class)->getLinkField();
-        $connection = $this->resource->getConnection();
-        $select = $connection->select()
-            ->from(['block' => $this->resource->getTableName('cms_block')], ['block_id'])
+
+        return $this->resource->getConnection()->select()
+            ->from(['block' => $this->resource->getTableName('cms_block')], [])
             ->join(
                 ['assigned' => $this->resource->getTableName('cms_block_store')],
                 'assigned.' . $link . ' = block.' . $link,
                 []
             )
-            ->where('block.identifier = ?', $identifier)
             ->where('block.is_active = ?', 1)
             ->where('assigned.store_id IN (?)', [Store::DEFAULT_STORE_ID, $storeId])
-            ->order('assigned.store_id DESC')
-            ->limit(1);
-        $id = $connection->fetchOne($select);
-
-        return is_numeric($id) ? (int)$id : null;
+            ->order('assigned.store_id DESC');
     }
 }

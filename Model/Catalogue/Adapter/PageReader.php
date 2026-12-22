@@ -22,9 +22,9 @@ use Magento\Store\Model\Store;
 /**
  * Reads CMS pages from their tables, one query per answer
  *
- * A page is shown in a store view when it is enabled and assigned to the store view or to every store view; one
- * assigned to the store view itself wins, as the storefront's own page lookup decides. The page's address is its
- * identifier after the store view's base address.
+ * A page belongs to a store view when it is assigned to the store view or to every store view. Of several with one
+ * identifier the one that is switched on wins, then the one assigned to the store view itself, as the storefront's own
+ * page lookup decides. The page's address is its identifier after the store view's base address.
  *
  * A search reads the identifiers whose page matches in one query and then reads each of those pages as the store
  * view shows it, so which of two pages of one identifier wins is decided in a single place.
@@ -57,16 +57,15 @@ class PageReader implements SearchedPagesInterface
         $link = $this->metadata->getMetadata(PageInterface::class)->getLinkField();
         $connection = $this->resource->getConnection();
         $select = $connection->select()
-            ->from(['page' => $this->resource->getTableName('cms_page')], ['identifier', 'title'])
+            ->from(['page' => $this->resource->getTableName('cms_page')], ['identifier', 'title', 'is_active'])
             ->join(
                 ['assigned' => $this->resource->getTableName('cms_page_store')],
                 'assigned.' . $link . ' = page.' . $link,
                 []
             )
             ->where('page.identifier = ?', $identifier)
-            ->where('page.is_active = ?', 1)
             ->where('assigned.store_id IN (?)', [Store::DEFAULT_STORE_ID, $storeId])
-            ->order('assigned.store_id DESC')
+            ->order(['page.is_active DESC', 'assigned.store_id DESC'])
             ->limit(1);
         $row = $connection->fetchRow($select);
         if (!is_array($row)) {
@@ -77,7 +76,8 @@ class PageReader implements SearchedPagesInterface
         return $this->facts->page(
             $found,
             $this->rows->text($row, 'title'),
-            $this->addresses->baseUrl($storeId) . $found
+            $this->addresses->baseUrl($storeId) . $found,
+            $this->rows->int($row, 'is_active') === 1
         );
     }
 

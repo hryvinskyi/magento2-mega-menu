@@ -5,7 +5,6 @@
             "code": true,
             "name": true,
             "place": true,
-            "design": true,
             "updated_at": true,
             "updated_by": true
         },
@@ -57,12 +56,30 @@
             "saved_at": true,
             "saved_by": true,
             "note": true,
-            "revision": true
+            "revision": true,
+            "design": true,
+            "placement": true,
+            "applied_at": true,
+            "restored_from": true
         },
         "constraint": {
             "PRIMARY": true,
             "FK_23D6F54DEB1AE0AB89A423CC43032007": true,
             "HRYVINSKYI_MEGA_MENU_VERSION_MENU_ID_KIND_NUMBER": true
+        },
+        "index": {
+            "HRYVINSKYI_MEGA_MENU_VERSION_APPLIED_AT_LIVE_FROM": true
+        }
+    },
+    "hryvinskyi_mega_menu_publish_request": {
+        "column": {
+            "menu_id": true,
+            "asked_by": true,
+            "asked_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "FK_B32E8EBB3EEB9CC1E68CCBD97B5734A9": true
         }
     },
     "hryvinskyi_mega_menu_written": {
@@ -72,6 +89,7 @@
             "revision": true,
             "bar_hash": true,
             "submenus_hash": true,
+            "styles_hash": true,
             "rules": true,
             "flags": true,
             "document": true,
@@ -95,6 +113,111 @@
             "reason": true,
             "mark": true,
             "marked_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "hryvinskyi_mega_menu_click": {
+        "column": {
+            "menu_id": true,
+            "store_id": true,
+            "click_day": true,
+            "top_key": true,
+            "link_key": true,
+            "phone": true,
+            "version_id": true,
+            "clicks": true
+        },
+        "index": {
+            "HRYVINSKYI_MEGA_MENU_CLICK_STORE_ID_CLICK_DAY": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_MEGA_MENU_CLICK_MENU_ID_HRYVINSKYI_MEGA_MENU_MENU_ID": true,
+            "HRYVINSKYI_MEGA_MENU_CLICK_STORE_ID_STORE_STORE_ID": true
+        }
+    },
+    "hryvinskyi_mega_menu_open": {
+        "column": {
+            "menu_id": true,
+            "store_id": true,
+            "open_day": true,
+            "top_key": true,
+            "phone": true,
+            "version_id": true,
+            "opens": true,
+            "followed": true
+        },
+        "index": {
+            "HRYVINSKYI_MEGA_MENU_OPEN_STORE_ID_OPEN_DAY": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_MEGA_MENU_OPEN_MENU_ID_HRYVINSKYI_MEGA_MENU_MENU_ID": true,
+            "HRYVINSKYI_MEGA_MENU_OPEN_STORE_ID_STORE_STORE_ID": true
+        }
+    },
+    "hryvinskyi_mega_menu_ideas": {
+        "column": {
+            "menu_id": true,
+            "store_id": true,
+            "generation": true,
+            "revision": true,
+            "base_key": true,
+            "state": true,
+            "initial": true,
+            "lease_until": true,
+            "claim": true,
+            "asked_at": true,
+            "signals": true,
+            "pending": true,
+            "decisions": true
+        },
+        "index": {
+            "HRYVINSKYI_MEGA_MENU_IDEAS_STATE_LEASE_UNTIL": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_MEGA_MENU_IDEAS_MENU_ID_HRYVINSKYI_MEGA_MENU_MENU_ID": true,
+            "HRYVINSKYI_MEGA_MENU_IDEAS_STORE_ID_STORE_STORE_ID": true
+        }
+    },
+    "hryvinskyi_mega_menu_search_term": {
+        "column": {
+            "store_id": true,
+            "search_day": true,
+            "category_id": true,
+            "term": true,
+            "searches": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_MEGA_MENU_SEARCH_TERM_STORE_ID_STORE_STORE_ID": true
+        }
+    },
+    "hryvinskyi_mega_menu_switched_off": {
+        "column": {
+            "kind": true,
+            "reference": true,
+            "store_id": true,
+            "switched_off_at": true
+        },
+        "index": {
+            "HRYVINSKYI_MEGA_MENU_SWITCHED_OFF_STORE_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "HRYVINSKYI_MEGA_MENU_SWITCHED_OFF_STORE_ID_STORE_STORE_ID": true
+        }
+    },
+    "hryvinskyi_mega_menu_address_check": {
+        "column": {
+            "url_hash": true,
+            "url": true,
+            "checked_at": true,
+            "status_code": true,
+            "outcome": true
         },
         "constraint": {
             "PRIMARY": true
