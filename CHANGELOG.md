@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-27
+
+### Changed
+- `hryvinskyi/magento2-storefront-preview` keeps the drafts of the preview, under the cache tag `STOREFRONT_PREVIEW`.
+  The contracts of `hryvinskyi/magento2-mega-menu-api` are the same. A draft that was kept before the upgrade is no
+  longer read: a preview that is open in the editor during the upgrade shows an expired draft once, and the editor
+  sends the draft again.
+
+### Removed
+- The arguments `cache` and `random` of `Model\Preview\KeptDrafts`. A `di.xml` that sets one of them has no effect now.
+  Set it on `Hryvinskyi\StorefrontPreview\Model\Draft\KeptDrafts`, where it applies to every preview of the shop.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

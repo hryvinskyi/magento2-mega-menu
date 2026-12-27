@@ -54,7 +54,7 @@ Figures follow a slower rhythm than structure. Names, addresses, order and prese
 
 - Magento Open Source or Adobe Commerce 2.4.x. The family is built and tested on 2.4.9.
 - PHP 8.1 to 8.5, and the `intl` extension (category groups sort "A to Z" by the store view's language).
-- `hryvinskyi/magento2-mega-menu-api`, `hryvinskyi/magento2-expression-tree`, `hryvinskyi/magento2-category-availability` `hryvinskyi/magento2-icons` and `hryvinskyi/magento2-clock`, each `^1.0`, and `psr/log` and `symfony/console`.
+- `hryvinskyi/magento2-mega-menu-api`, `hryvinskyi/magento2-expression-tree`, `hryvinskyi/magento2-category-availability`, `hryvinskyi/magento2-icons`, `hryvinskyi/magento2-storefront-preview` and `hryvinskyi/magento2-clock`, each `^1.0`, and `psr/log` and `symfony/console`.
 - The platform's Backend, Catalog, Catalog Inventory, CMS, Config, Cron, Customer, EAV, Sales, Store, Swatches and Theme modules.
 - **The platform's cron, every minute.** See *Cron*.
 
@@ -430,7 +430,7 @@ A block kind, structural kind, submenu shape or reference kind describes itself 
 
 `Api\Version\VersionEditingInterface::saveCampaignTree()` takes the full edited tree and the key from `Api\Version\MenuVersionsInterface::campaignBaseKey()` for its base. The base is the regular version in effect or the draft before first publication. A replacement also requires the campaign's revision.
 
-`Api\Preview\KeptDraftsInterface` retains a menu-specific copy in the application cache for 15 minutes. After a flush an editable preview posts again. A view-only campaign needs another load of the same version. `Api\Preview\KeptDraftMenuInterface` builds the preview in memory. `Api\Check\MenuChecksInterface` runs the configured providers on the retained content.
+`Api\Preview\KeptDraftsInterface` retains a menu-specific copy in the application cache for 15 minutes, through `hryvinskyi/magento2-storefront-preview`. After a flush an editable preview posts again. A view-only campaign needs another load of the same version. `Api\Preview\KeptDraftMenuInterface` builds the preview in memory. `Api\Check\MenuChecksInterface` runs the configured providers on the retained content.
 
 ## Versioning
 

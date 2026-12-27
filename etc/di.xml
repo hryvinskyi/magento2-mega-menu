@@ -722,8 +722,7 @@
     <preference for="Hryvinskyi\MegaMenuApi\Api\DraftMenuInterface"
                 type="Hryvinskyi\MegaMenu\Model\Write\DraftMenu"/>
     <!--
-        Drafts on an editor's screen kept for the preview, in the application cache rather than a cache type, since a
-        type switched off in Cache Management would store none; and the menu of one, written as a draft's is
+        Drafts on an editor's screen kept for the storefront's preview; and the menu of one, written as a draft's is
     -->
     <preference for="Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface"
                 type="Hryvinskyi\MegaMenu\Model\Preview\PreviewAddressProvider"/>

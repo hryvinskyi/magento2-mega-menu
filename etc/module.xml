@@ -28,6 +28,7 @@
             <module name="Hryvinskyi_ExpressionTree"/>
             <module name="Hryvinskyi_Icons"/>
             <module name="Hryvinskyi_MegaMenuApi"/>
+            <module name="Hryvinskyi_StorefrontPreview"/>
         </sequence>
     </module>
 </config>

@@ -2,7 +2,7 @@
     "name": "hryvinskyi/magento2-mega-menu",
     "description": "The mega menu engine for Magento 2: menus, their versions and schedule, the written menu of each store view, display rules, export and import, settings, permissions, cron jobs and console commands.",
     "type": "magento2-module",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "license": "MIT",
     "authors": [
         {
@@ -18,6 +18,7 @@
         "hryvinskyi/magento2-expression-tree": "^1.0",
         "hryvinskyi/magento2-icons": "^1.0",
         "hryvinskyi/magento2-mega-menu-api": "^1.0",
+        "hryvinskyi/magento2-storefront-preview": "^1.0",
         "magento/framework": "*",
         "magento/module-backend": "*",
         "magento/module-catalog": "*",

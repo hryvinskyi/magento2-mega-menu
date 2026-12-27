@@ -18,6 +18,7 @@ use Hryvinskyi\MegaMenu\Test\Unit\Fake\PlacementFactoryFake;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\TreeFixture as T;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Version\DraftContentInterface;
+use Hryvinskyi\StorefrontPreview\Model\Draft\KeptDrafts as KeptTexts;
 use Magento\Framework\Math\Random;
 use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -209,7 +210,7 @@ class KeptDraftsTest extends TestCase
         self::assertSame($this->tree('Bags'), $kept['tree'] ?? null, $stored);
 
         $kept['tree'] = $this->tree('Rucksacks');
-        $this->cache->overwrite($identifier, (string) json_encode($kept));
+        $this->overwrite($identifier, (string) json_encode($kept));
 
         self::assertSame(
             $this->tree('Rucksacks'),
@@ -254,7 +255,7 @@ class KeptDraftsTest extends TestCase
         $kept = json_decode($stored, true);
         self::assertIsArray($kept, $stored);
 
-        $this->cache->overwrite($identifier, $tamper($kept, $stored));
+        $this->overwrite($identifier, $tamper($kept, $stored));
 
         self::assertNull($drafts->contentOf($token, self::MENU));
     }
@@ -267,9 +268,8 @@ class KeptDraftsTest extends TestCase
     private function drafts(): KeptDrafts
     {
         return new KeptDrafts(
-            $this->cache,
+            new KeptTexts($this->cache, new Json(), new Random()),
             new Json(),
-            new Random(),
             T::parser(),
             new MenuDesignReader(new MenuFactoryFake()),
             new PlacementFactoryFake(),
@@ -340,7 +340,7 @@ class KeptDraftsTest extends TestCase
     }
 
     /**
-     * The id and the text of the one entry the cache holds
+     * The id of the one entry the cache holds, and the text the menu keeps in it
      *
      * @return array{string, string}
      */
@@ -348,7 +348,21 @@ class KeptDraftsTest extends TestCase
     {
         $entries = $this->cache->entries();
         self::assertCount(1, $entries);
+        $entry = json_decode((string) reset($entries), true);
+        self::assertIsArray($entry);
+        self::assertIsString($entry['text'] ?? null);
 
-        return [(string) array_key_first($entries), (string) reset($entries)];
+        return [(string) array_key_first($entries), $entry['text']];
+    }
+
+    /**
+     * Put another text into an entry, which stays the entry of the same menu
+     */
+    private function overwrite(string $identifier, string $text): void
+    {
+        $entry = json_decode((string) ($this->cache->entries()[$identifier] ?? ''), true);
+        self::assertIsArray($entry);
+
+        $this->cache->overwrite($identifier, (string) json_encode(['text' => $text] + $entry));
     }
 }
